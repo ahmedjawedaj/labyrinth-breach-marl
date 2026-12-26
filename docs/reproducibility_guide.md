@@ -1,21 +1,23 @@
 # Reproducibility Guide
 
-This is the canonical path for regenerating the publication evidence. Commands
+For the December 2026 article, follow [the analysis instructions](../paper/evidence/README.md).
+The steps below describe the original runs. The August readiness report and the
+original wall comparison are historical. Commands
 are run from the repository root. Do not edit generated CSV, JSON, ONNX, or
 checkpoint files manually.
 
 ## 1. Environment
 
 - macOS standalone built with Unity `6000.0.40f1`
-- Unity ML-Agents package `com.unity.ml-agents@4.0.0`
+- Unity ML-Agents package `com.unity.ml-agents@3.0.0`
 - Python `3.10.12`, `mlagents==1.1.0`, and `torch==2.2.1`
 - Official policy seeds: `42`, `101`, `202`, `606`, `707`
 - Held-out topology seeds: `101`, `202`, `303`, `404`, `505`
 
-Create the Python environment from `environment.yml`, then build the player:
+Create the macOS Python environment from `environment-macos.yml`, then build the player:
 
 ```bash
-conda env create -f environment.yml
+conda env create -f environment-macos.yml
 conda activate labyrinth-breach
 python scripts/build_unity_player.py
 ```
@@ -116,7 +118,9 @@ The suite executes five registered conditions:
 3. Direct dynamic training: retrain each seed with the matched total step budget.
 4. Action assist on: paired hybrid-controller intervention against the canonical
    assist-off policy evaluation.
-5. Dynamic walls off: paired intervention on the full policies.
+5. Dynamic walls off uses assisted pursuit. Compare it with action assist on
+   to keep the steering coefficient fixed. The legacy automatic comparison
+   against unassisted policies varies two factors.
 
 Every condition is evaluated on the same six topologies and 100-episode cells.
 `scripts/analyze_paired_ablation.py` exports full-minus-ablated cell deltas,
@@ -154,25 +158,15 @@ rule/reward configuration, curriculum stage, layout ID, and topology seed. Runs
 using `unknown_run`, `seed_unknown`, fallback log copying, or mismatched observed
 provenance are excluded.
 
-## 7. Readiness and Manuscript
+## 7. December manuscript
 
-```bash
-python scripts/audit_publication_readiness.py
-python scripts/build_current_evidence_snapshot.py
-cd paper
-latexmk -pdf -interaction=nonstopmode -halt-on-error \
-  labyrinth_breach_journal.tex
-cp labyrinth_breach_journal.pdf labyrinth_breach_revised_publication_report.pdf
-```
+Use the [portable analysis](../paper/evidence/README.md) for the revised paper.
+The earlier readiness script checks the old section headings. Its stored output
+describes the August draft. The December paper uses IEEEtran. The analysis
+computes paired differences across five seeds, then repeats the wall comparison
+with each policy seed or maze omitted in turn.
 
-The readiness audit records which evidence checks are available for the current
-submission. A manuscript PDF alone is not the audit trail: official training,
-fixed-count evaluation, reported paired interventions, and registered extension
-status should all be preserved. The final PDF is
-`paper/labyrinth_breach_revised_publication_report.pdf`. The current evidence
-snapshot is generated under `results/official_summary/current_evidence_snapshot.*`.
-
-After all gates pass, build the hashed evidence pack:
+The original archiving workflow is preserved here for historical runs.
 
 ```bash
 python scripts/build_publication_evidence_pack.py

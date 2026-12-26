@@ -1,7 +1,7 @@
 Highlights
 
-- Introduces a reproducible Unity benchmark for 3v2 pursuit-evasion.
-- Tests dynamic maze topology, exits, partial observability, and self-play.
-- Reports five training seeds, 30 evaluation cells, and 3,002 episodes.
-- Adds audited logs, metric provenance, baselines, and paired interventions.
-- Shows a balanced benchmark where evasion remains common.
+- Three pursuers face two evaders in six mazes with movable walls.
+- Five policy pairs played 9,002 games across three deployment conditions.
+- With assistance fixed, shifting walls cut timeouts from 7.20% to 4.92%.
+- Mean game duration fell by 3.45 seconds while the median stayed at 12.33.
+- The change in capture rate varied from -4.6 to +8.8 points across pairs.

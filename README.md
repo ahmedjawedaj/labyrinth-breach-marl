@@ -5,7 +5,7 @@
 > AI641 -- AI for Robotics | MS AI, LUMS
 
 [![Demo Video](https://img.shields.io/badge/Demo-Video-red?logo=googledrive)](https://drive.google.com/file/d/1uA2Xk7QteroUly8sJsRQaxy1PfJatwN0/view)
-[![Paper](https://img.shields.io/badge/Paper-IEEE%20Draft-blue)](/paper/labyrinth_breach_journal.tex)
+[![Paper](https://img.shields.io/badge/Paper-Journal%20Draft-blue)](paper/labyrinth_breach_journal.pdf)
 
 ## Overview
 
@@ -28,12 +28,14 @@ topologies. Every policy-topology cell targets 100 completed episodes.
 | Pincer episode rate | 22.6% +/- 4.5 | 20.3% +/- 4.5 |
 | Exit denial rate | 42.7% +/- 3.3 | 39.2% +/- 4.7 |
 
-The current readiness audit passes 16/16 required evidence checks. Two paired
-deployment interventions are reported in the manuscript, and three retraining
-interventions are registered as extensions rather than primary claims. See
-[`results/official_summary/current_evidence_snapshot.md`](results/official_summary/current_evidence_snapshot.md)
-and
-[`docs/no_retraining_upgrade_status_2026-07-24.md`](docs/no_retraining_upgrade_status_2026-07-24.md).
+The [16-page December manuscript](paper/labyrinth_breach_journal.pdf) and
+[reanalysis files](paper/evidence/README.md) cover 9,002 completed episodes.
+The assisted comparison holds the steering coefficient at 0.15. On held-out
+mazes, timeouts fell from 7.20% with fixed walls to 4.92% with shifting walls.
+The drop was concentrated in games where one Runner had already been caught.
+These accounted for 51 of the 57 fewer timeouts. The mean fell by 3.45 seconds,
+while the median stayed at 12.33 seconds. The August comparison also changed steering assistance.
+Use the December analysis for the wall contrast.
 
 ### Lightweight Baseline Diagnostics
 
@@ -52,26 +54,14 @@ matched-compute learned-baseline leaderboard.
 | Random actions | 32.0% | 27.2% +/- 4.4 | 44.8% +/- 4.4 | 103.03 +/- 13.23 s |
 | Geometric heuristic | 73.1% | 68.3% +/- 9.7 | 30.1% +/- 9.5 | 8.74 +/- 0.59 s |
 
-These rows are diagnostic controls, not matched-compute learned SOTA baselines.
-They show that learned PPO is better than random action selection, while a
-privileged hand-coded geometric controller still captures faster.
+Both teams change together in these diagnostics. Their scores describe
+matchups and cannot establish which pursuer is stronger against a common opponent.
 
-## Current Publication Upgrade
+## Manuscript and supporting material
 
-The publication pass adds the following reviewer-facing evidence:
-
-- A 16-page IEEE-style manuscript PDF with methodology, environment, and policy
-  architecture diagrams.
-- A refreshed readiness audit that recognizes the current manuscript PDF and the
-  valid 30-cell canonical evaluation.
-- A current evidence snapshot under
-  `results/official_summary/current_evidence_snapshot.*`.
-- A lightweight baseline aggregate regenerated from existing random and
-  geometric-heuristic evaluation cells.
-- A clearer boundary between reported evidence and registered retraining
-  extensions.
-- A supervisor-feedback readiness checklist under
-  `docs/submission_readiness_checklist_2026-08-10.md`.
+- [Journal manuscript source](paper/labyrinth_breach_journal.tex)
+- [Episode records, policy hashes and figure scripts](paper/evidence/)
+- [First-capture analysis and sensitivity to individual seeds and layouts](paper/evidence/sensitivity.csv)
 
 ## Project Structure
 
@@ -124,7 +114,7 @@ targets; ML-Agents termination is controlled by the trainer step budgets above.
 | Component | Version |
 | --- | --- |
 | Unity Editor | `6000.0.40f1` |
-| Unity ML-Agents package | `com.unity.ml-agents@4.0.0` |
+| Unity ML-Agents package | `com.unity.ml-agents@3.0.0` |
 | Python | `3.10.12` |
 | Python ML-Agents | `mlagents==1.1.0` |
 | PyTorch | `torch==2.2.1` |

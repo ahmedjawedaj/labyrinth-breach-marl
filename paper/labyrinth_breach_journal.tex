@@ -1,1330 +1,822 @@
 \documentclass[journal]{IEEEtran}
-
 \usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage{cite}
-\usepackage{amsmath,amssymb}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{multirow}
-\usepackage{float}
-\usepackage{placeins}
+\usepackage{amsmath,amssymb,booktabs,graphicx,microtype,cite,xurl,placeins}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc}
-\usepackage{url}
-\usepackage{xurl}
-\usepackage{hyperref}
-\hypersetup{hidelinks}
-\makeatletter
-\def\abstract{\normalfont
-    \if@twocolumn
-      \@IEEEabskeysecsize\bfseries\textit{\abstractname}:\ \relax
-    \else
-      \bgroup\par\addvspace{0.5\baselineskip}\centering\vspace{-1.78ex}\@IEEEabskeysecsize\textbf{\abstractname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
-    \fi\@IEEEgobbleleadPARNLSP}
-\def\IEEEkeywords{\normalfont
-    \if@twocolumn
-      \@IEEEabskeysecsize\bfseries\textit{\IEEEkeywordsname}:\ \relax
-    \else
-      \bgroup\par\addvspace{0.5\baselineskip}\centering\@IEEEabskeysecsize\textbf{\IEEEkeywordsname}\par\addvspace{0.5\baselineskip}\egroup\quotation\@IEEEabskeysecsize
-    \fi\@IEEEgobbleleadPARNLSP}
-\makeatother
-
-\title{Labyrinth Breach: A Reproducible Unity ML-Agents Benchmark for Asymmetric Multi-Agent Pursuit-Evasion in Dynamic Mazes}
-
+\usepackage[hidelinks]{hyperref}
+\newcommand{\CI}[2]{[$#1$, $#2$]}
+\definecolor{ink}{HTML}{19384F}
+\definecolor{sea}{HTML}{006D72}
+\definecolor{rust}{HTML}{AC481A}
+\newcommand{\panel}[3]{\begin{figure*}[t]\centering\includegraphics[width=.97\textwidth]{#1}\caption{#2}\label{#3}\end{figure*}}
+\title{Labyrinth Breach: How Shifting Walls Affect Pursuit and Escape in a Multi-Agent Maze}
 \author{Ahmed Jawed, Imran Ashraf, Muhammad Sikander Raheem, Usman Irshad Bhatti, Arif Mahmood, Irene Delgado Noya, and Eduardo Garcia Villena%
-\thanks{Ahmed Jawed, Muhammad Sikander Raheem, and Usman Irshad Bhatti are with the MS Artificial Intelligence program at Lahore University of Management Sciences (LUMS), Lahore, Pakistan. This work originated in AI641: AI for Robotics.}%
-\thanks{Imran Ashraf is with the Department of Information and Communication Engineering, Yeungnam University, Gyeongsan, Republic of Korea. Corresponding author: Imran Ashraf, imranashraf@yu.ac.kr.}%
-\thanks{Arif Mahmood is with the Department of Computer Science, Information Technology University, Lahore, Pakistan.}%
-\thanks{Irene Delgado Noya is with Universidad Europea del Atlantico, Santander, Spain, Universidade Internacional do Cuanza, Cuito, Angola, and Fundacion Universitaria Internacional de Colombia, Bogota, Colombia.}%
-\thanks{Eduardo Garcia Villena is with Universidad Europea del Atlantico, Santander, Spain, Universidad Internacional Iberoamericana Arecibo, Puerto Rico, USA, and Universidad de La Romana, La Romana, Dominican Republic.}}
-
+\thanks{A. Jawed, M. S. Raheem and U. I. Bhatti are with the MS Artificial Intelligence program, Lahore University of Management Sciences, Lahore, Pakistan.}%
+\thanks{I. Ashraf is with the Department of Information and Communication Engineering, Yeungnam University, Gyeongsan, Republic of Korea. Corresponding author: Imran Ashraf.}%
+\thanks{A. Mahmood is with the Department of Computer Science, Information Technology University, Lahore, Pakistan.}%
+\thanks{I. Delgado Noya and E. Garcia Villena are with Universidad Europea del Atl\'antico, Santander, Spain. I. Delgado Noya is also with Universidade Internacional do Cuanza, Cuito, Angola, and Fundaci\'on Universitaria Internacional de Colombia, Bogot\'a, Colombia. E. Garcia Villena is also with Universidad Internacional Iberoamericana Arecibo, Puerto Rico, USA, and Universidad de La Romana, La Romana, Dominican Republic.}}
+\hypersetup{pdftitle={Labyrinth Breach: How Shifting Walls Affect Pursuit and Escape in a Multi-Agent Maze},pdfauthor={Ahmed Jawed et al.}}
 \begin{document}
-
 \maketitle
-
 \begin{abstract}
-We present Labyrinth Breach, a configurable Unity ML-Agents benchmark for asymmetric multi-agent pursuit-evasion in dynamic maze environments. Three Sentinel agents cooperatively pursue two Runner agents across a seeded training maze and procedurally generated held-out topologies with shifting walls, exit zones, and partial observability. Agents observe through vector states, a 360-degree planar horizontal ray fan, and last-known-position memory, and are trained with PPO and asymmetric self-play under a tactical reward-shaping framework designed to reduce free-rider collapse, cluster convergence, and passive evasion. Beyond the environment itself, we contribute an auditable evaluation pipeline that routes raw Unity logs into run-scoped artifacts, computes outcome and coordination metrics, and supports multi-seed seen/unseen layout evaluation and ablation studies. The empirical study includes five independently trained curriculum policy seeds, 30 canonical assist-off evaluation cells, 3,002 completed evaluation episodes, low-cost random and geometric-heuristic control policies, two paired deployment interventions, and a completed single-seed memory-off retraining checkpoint audit. The results show a balanced benchmark rather than a solved pursuit task: Runner wins remain common, held-out topology performance is comparable to seen-topology performance at the aggregate level, and dynamic walls alter tactical-event prevalence more clearly than terminal win rate. The source code and trained models are publicly available.\footnote{\url{https://github.com/ahmedjawedaj/labyrinth-breach-marl}} A demonstration video of trained agents in the dynamic maze is available online.\footnote{\url{https://drive.google.com/file/d/1sxzKtpvVNh_UYYxchMTZzzZNKLDyh09w/view}}
+An evader can win a pursuit game by reaching an exit or simply by surviving until time runs out. A single win rate hides this distinction, making it hard to tell what changes when a passage opens during a chase. We developed Labyrinth Breach, a Unity benchmark in which three pursuers try to catch two evaders before either reaches an exit. We trained five pairs of policies by self-play with proximal policy optimization and evaluated them over 9,002 episodes on one familiar maze and five previously unseen mazes. Without steering assistance, pursuers caught both evaders in 41.5\% of episodes on the familiar maze and 42.2\% on the unseen mazes. On the unseen mazes, with the same steering assistance in both conditions, timeouts fell from 7.20\% with fixed walls to 4.92\% with shifting walls. Mean duration fell from 28.24 to 24.79 seconds, while the median remained 12.33 seconds. The estimated change in capture rate was 3.32 percentage points (approximate 95\% interval $-2.77$ to $9.41$). Games ending with one evader already caught accounted for 51 of the 57 fewer timeouts.
 \end{abstract}
-
 \begin{IEEEkeywords}
-Multi-agent reinforcement learning, pursuit-evasion, dynamic maze, asymmetric self-play, reward shaping, Unity ML-Agents, PPO
+Pursuit--evasion, multi-agent reinforcement learning, self-play, dynamic mazes, simulation benchmarks.
 \end{IEEEkeywords}
 
-% ============================================================
 \section{Introduction}
-% ============================================================
 
-Pursuit-evasion is a classical problem in robotics and multi-agent decision-making. One side attempts to capture while the other attempts to escape. The problem is a natural fit for reinforcement learning (RL) because the desired behavior is difficult to hand-code when the environment involves adversarial interaction, obstacles, partial information, and multiple cooperating agents.
+Consider two chases that end in an evader victory. In the first, the evader reaches an exit after a few seconds. In the second, the pursuers spend three minutes trying to reach an evader on the other side of a wall. Opening a passage could help the pursuers finish the second chase, or it could give the evader a route to an exit. In either case the game ends sooner. The winner alone tells us little about which of these changes took place.
 
-The original course project requires RL-based multi-agent pursuit-evasion using Unity ML-Agents \cite{ai641projectdoc}. We extend this requirement into a structured environment called \textit{Labyrinth Breach}, where three Sentinels pursue two Runners inside a maze with exit zones and dynamic topology changes.
+This distinction matters when a simulator is used to evaluate teams of autonomous agents. A corridor that opens halfway through an episode changes the routes available to both sides. By then, many encounters may already be over. Even a large change in the remaining encounters could leave the median duration almost unchanged. A second difficulty arises in self-play. If both teams learn together, a high capture rate can reflect effective pursuit, weak evasion, or both.
 
-Simple chase environments do not capture the full difficulty of multi-agent coordination. In a richer maze setting, effective Sentinel behavior includes trapping, pincer movement, corridor denial, exit blocking, and route cutting. On the other side, effective Runner behavior includes distance management, path selection, survival, and escape through exits. These requirements align the project with robotics-style navigation and coordination problems rather than only direct-motion pursuit.
+We study these issues in Labyrinth Breach, a continuous-control pursuit game built with Unity ML-Agents \cite{unity}. Three pursuers, called Sentinels, face two evaders, called Runners. Each side shares a policy among its members. A single escape ends the episode, whereas the Sentinels need two captures. The simulator logs outcomes, elapsed time, wall updates and agent trajectories. These records allow us to examine how long each contest lasts and how it ends.
 
-Our contributions are as follows:
-\begin{itemize}
-    \item A configurable asymmetric 3v2 pursuit-evasion environment with a fixed training topology, seeded placements, dynamic walls, and procedurally generated held-out mazes.
-    \item A tactical reward shaping framework (\texttt{v5\_active\_agents}) that targets free-rider collapse, clustering, and passive evasion through configurable shaping terms.
-    \item A memory-augmented partial observation design combining a 360-degree planar horizontal ray fan with last-known-position tracking.
-    \item A four-stage curriculum pipeline (fixed static $\to$ randomized static $\to$ low-frequency dynamic $\to$ high-frequency dynamic) with transfer between stages.
-    \item A reproducible evaluation and evidence pipeline for multi-seed seen/unseen testing, coordination metrics, and ablations over memory, tactical rewards, dynamic walls, curriculum, and action assistance, with a completed memory-off checkpoint audit included as a retraining evidence artifact.
-\end{itemize}
+We ask how the same policy pairs perform on unfamiliar layouts, how much a steering aid changes capture rates, and what happens when walls can move during play. The last two questions require different comparisons. We vary assistance with wall movement enabled, then vary wall movement with assistance enabled. Only three of the four possible configurations were run. This limits what we can infer about unaided pursuit in a fixed maze.
 
-The study is organized around three research questions. \textbf{RQ1} asks whether a staged curriculum can produce competent policies as navigation complexity increases from an open arena to a dynamically changing maze. \textbf{RQ2} asks how strongly a fixed policy depends on maze geometry when transferred to held-out procedural layouts. \textbf{RQ3} asks which design elements, including memory, tactical reward shaping, wall dynamics, curriculum transfer, and action assistance, are responsible for observed performance and coordination. The present study directly evaluates five independently trained curriculum policies on seen and held-out topologies, reports paired deployment interventions for action assistance and dynamic walls, and adds a completed single-seed memory-off checkpoint audit. Full mechanism-level effects that require paired retraining, including memory removal, tactical-reward removal, and direct dynamic training, are registered as extensions and are not used to support the primary claims.
+Our main finding concerns the duration of play. The two assisted conditions had the same median duration on the five unseen mazes. Yet 180 of 2,500 episodes reached the time limit with fixed walls, compared with 123 of 2,500 with shifting walls. We trace this difference across training seeds and examine where the two duration distributions diverge. The study supplies an environment and a set of reference measurements for future controllers.
 
-This scope discipline is important. The contribution is a reproducible simulation benchmark and an audited empirical study of asymmetric pursuit-evasion under dynamic topology. It is not presented as a new MARL algorithm, a hardware-robotics validation, or a state-of-the-art controller claim. This framing keeps each conclusion tied to an artifact, metric, and evaluation condition.
+\section{Related work}
 
-% ============================================================
-\section{Related Work}
-% ============================================================
+\subsection{Pursuit under sensing and motion constraints}
 
-We organize the related work into five themes and compare the closest systems in Table~\ref{tab:related_comparison}. The comparison exposes the intended niche of Labyrinth Breach: asymmetric teams, continuous control, partial observability, goal-directed evasion, dynamic topology, and run-level provenance in one configurable Unity benchmark. Table~\ref{tab:sota_positioning} then positions the current empirical evidence against recent journal systems. The comparison is deliberately conservative: published pursuit-evasion environments differ in dynamics, sensing, team size, terminal definitions, and evaluation budgets, so cross-paper numbers are evidence of scope and difficulty rather than a controlled leaderboard. The comparison also makes clear what the present system does not yet provide, most importantly physical-robot validation.
+Pursuit benchmarks differ in the information and actions that agents receive. Gonultas and Isler \cite{gonultas} study a pursuer and evader with vehicle dynamics and sensor constraints. De Souza et al.\ \cite{desouza} demonstrate decentralized pursuit with nonholonomic agents and physical drones. Chen et al.\ \cite{online} address flight in unknown environments with a policy that predicts evader motion and is deployed on quadrotors. These studies make the physical feasibility of interception central to the task. Our agents move in a plane and have access to simulator-derived bearings. That simplification lets us vary the passage schedule while holding the learned controllers fixed, but limits conclusions about robot perception and dynamics.
 
-\subsection{Pursuit-Evasion as a Multi-Agent Problem}
+MatrixWorld \cite{matrix} supports joint learning by pursuers and evaders and studies how a grid environment resolves conflicting actions. In Labyrinth Breach, an agent can move in any horizontal direction, and the environment can open or close passages during the episode. The two evaders also have an explicit destination. This permits a separate count of successful departures and survival to the time limit, even when the two outcomes receive the same team reward.
 
-Direct pursuit-evasion papers share the same capture-versus-escape structure as our task. In harder settings, useful behaviors go beyond direct motion and include route blocking, coordinated pressure, spatial entrapment, and strategic escape timing \cite{verma2019mapel,viper2025,gonultas2024,yan2019uncertain,liu2024uav,haeri2022emergent}. De Souza Jr. et al. train decentralized pursuit policies for non-holonomic agents and transfer them to three physical drones \cite{desouza2020}. Gonultas and Isler incorporate vehicle dynamics and sensor constraints and deploy learned policies on ground robots \cite{gonultas2024}. ViPER uses graph attention for visibility-based search and includes an aerial hardware demonstration \cite{viper2025}. These systems set a stronger robotics validation bar than simulation alone.
+\subsection{Curricula and transfer}
 
-Labyrinth Breach studies a complementary configuration: three cooperative pursuers against two learned, goal-directed evaders in a maze whose topology can change during an episode. Capture is not the sole objective because Runners can actively reach exits, and the 3v2 asymmetry creates both within-team coordination and between-team adaptation. The contribution is therefore not a claim to replace dynamics-faithful or hardware-validated pursuit systems. It is a configurable testbed for studying how environment structure, sensing, memory, and reward design interact under reproducible MARL evaluation.
+Grupen et al.\ \cite{grupen} study how training curricula affect coordination among pursuers. DualCL \cite{dual} adapts both task difficulty and environmental conditions for aerial pursuit. Our curriculum uses four fixed stages. We use these stages to produce checkpoint pairs for evaluation. Establishing a benefit from the curriculum itself would require a comparison with policies trained directly on the final task under a common budget.
 
-Recent journal work also shows how pursuit-evasion has moved beyond simple open-field capture. Du et al. model unauthorized-UAV pursuit in urban airspace with MARL \cite{du2021uav}. Peng et al. add limited visual fields, building occlusion, graph attention, and normalizing-flow policies for multi-UAV capture \cite{peng2025limited}. Qu et al. use centralized training, decentralized execution, LSTM memory, multi-agent soft actor-critic, and multi-stage reward guidance for cooperative USV pursuit \cite{qu2026usv}. Xu and Dang analyze emergent pursuit behaviors in a bounded grid world and report a 99.9\% pursuer success rate over 1,000 randomized trials, but under a simpler discrete, complete-information setting \cite{xu2025emergent}. These papers strengthen the need to report environment assumptions alongside performance.
+Procedural generation allows evaluation on environments withheld during training \cite{procgen}. Lu et al.\ \cite{epg} learn pursuit policies across graphs and evaluate them on new graphs using an equilibrium-based approach. Here both teams transfer together from one hand-designed maze to five generated mazes. A small change in their relative score is compatible with both teams struggling on the new geometry. We therefore report outcomes for each pair and layout and restrict the transfer estimate to those five mazes.
 
-\subsection{Cooperative and Mixed MARL}
+\subsection{Evaluating self-play}
 
-Multi-agent reinforcement learning faces a non-stationarity challenge because all agents update simultaneously. MADDPG addressed this through centralized training with decentralized execution \cite{lowe2017maddpg}. Yu et al. subsequently showed that PPO-based methods can be strong cooperative baselines when implementation details and hyperparameters are controlled carefully \cite{yu2022mappo}. Our two policy groups use parameter sharing within roles: all Sentinels share one policy, and all Runners share another. This exploits role homogeneity without forcing the two sides to share observations, objectives, or network weights.
+Proximal policy optimization (PPO) \cite{ppo} provides a well-studied baseline in cooperative games \cite{yu}. Our two teams optimize separate objectives and train against snapshots of each other. Performance against a familiar counterpart does not establish performance against independent opponents. Work on zero-shot coordination \cite{other} illustrates why the choice of partner matters in multiplayer evaluation. In a competitive game the choice of adversary presents a related problem.
 
-Unity ML-Agents PPO is deliberately retained as the primary baseline because it is integrated with the simulator and straightforward to reproduce. This choice should not be interpreted as an algorithmic claim. MAPPO offers a centralized critic, and MA-POCA is designed for cooperative groups whose membership or participation may change. A journal-grade algorithm comparison should hold environment steps, network capacity, evaluation budgets, and seed counts constant. The present extended manuscript specifies that comparison as future empirical work rather than implying superiority from one PPO training trace.
+Evaluation protocols for multi-agent learning emphasize consistent budgets and reporting across independent runs \cite{gorsane}. With only a few runs, uncertainty about the training process can dominate uncertainty about the mean of many episodes \cite{agarwal}. We keep the training seed as the unit of replication and report all five paired differences for the main wall comparison.
 
-\subsection{Credit Assignment}
 
-When multiple agents cooperate under team-level objectives, one agent may contribute by blocking a route or creating pressure while another gets the final capture. Plain shared reward can be too coarse for learning such indirect contributions \cite{rashid2018qmix,foerster2018coma,wang2020implicit,chen2023explicit}. Recent methods decouple teammate reward streams \cite{kapoor2024} or reason over individual, joint, and correlated agent subsets \cite{zhao2025maca}. A 2026 model-based pursuit-evasion system further combines adversary uncertainty with mutual policy advising during imagined rollouts \cite{zhao2026ma2mb}. Labyrinth Breach takes a simpler environment-level approach: event detectors identify pincer pressure, corridor control, exit denial, enclosure, and capture, after which role-specific reward policies assign configured bonuses.
+\subsection{Obstacles, search and steering assistance}
 
-This mechanism makes the source of each shaping reward observable in \texttt{reward\_audit.csv}, but it does not solve credit assignment in the formal counterfactual sense. A detector may reward correlated behavior that was not causally responsible for a capture. For that reason, the final ablation protocol removes the tactical layer entirely and reports both outcome effects and event-frequency changes. If the coordination metrics do not degrade when the layer is removed, the claimed mechanism is unsupported even if total return changes.
+A wall can serve two purposes in pursuit. It can screen an evader from view, or it can restrict the directions in which that evader can move. ViPER \cite{viper} studies coordinated search when pursuers must clear regions they cannot see at once. Zheng et al.\ \cite{zheng} exploit the second property by using obstacles to help complete an encirclement. These mechanisms have different implications for our experiment. A Sentinel may already know the bearing of a hidden Runner, yet still have to go around a wall to intercept it. Opening the passage changes the available route even when it supplies little new information.
 
-\subsection{Partial Observability}
+Kouzeghar et al.\ \cite{kouz} study a heterogeneous swarm in which agents can take on pursuit and scouting roles. That division of labor is particularly relevant after the first capture in our game. Three Sentinels then face one remaining Runner. One Sentinel could guard an exit while the others approach the Runner. Our shared policy permits such a division through differences in local observations, but the simulator assigns no explicit scouting or guarding roles.
 
-Pursuit-evasion becomes more meaningful when sensing is limited. With full global state, the task is easier and less realistic. Works on visibility-constrained pursuit-evasion show that line-of-sight, uncertainty, and memory fundamentally change the problem \cite{viper2025,gonultas2024,matrixworld2023}. R2PS goes further by maintaining a belief over possible evader nodes and evaluating two pursuers against an optimal asynchronous evader on 10 unseen real-world graphs \cite{lu2026r2ps}. Its 300-graph training set and 500 tests per graph establish a stronger partial-observability standard than a last-known-position feature. Our observation pipeline uses vector states combined with ray-based visibility and last-known-position memory rather than global state or camera images. The memory is intentionally low-capacity: it stores the last observed relative position of a target and a recency signal. It cannot infer a hidden trajectory or represent multimodal beliefs, so recurrent or explicit-belief memory remains an important baseline.
-
-\subsection{Curricula, Benchmarks, and Evaluation Practice}
-
-Curriculum learning is especially relevant when sparse terminal rewards and adversarial co-adaptation make direct training unstable. Grupen et al. combine environment and behavioral curricula in pursuit-evasion and analyze emergent implicit signaling \cite{grupen2021}. DualCL combines an intrinsic-parameter curriculum with an environment generator and evaluates three seeds with 3,000 episodes per reported score, including two out-of-distribution scenes \cite{chen2023dualcl}. MatrixWorld connects pursuit-evasion, safety-constrained action execution, co-evolution, and autocurricula in a lightweight grid benchmark \cite{matrixworld2023}. Labyrinth Breach instead uses a manually specified progression that preserves network dimensions across stages, enabling checkpoint transfer while introducing walls and then topology shifts. The direct-dynamic ablation is therefore necessary to separate curriculum benefit from training budget.
-
-Cross-topology claims require more than changing placement seeds. Equilibrium Policy Generalization trains graph policies over 152 graphs and evaluates 10 real-world plus 10 held-out Dungeon graphs with 500 trials per graph \cite{lu2025epg}. It also uses an equilibrium oracle, so its game-theoretic interpretation does not transfer to PPO self-play here. We consequently use the narrower term ``held-out topology transfer'' and report each topology separately. Zheng et al. show a complementary mechanism: obstacle-aware rewards can improve encirclement, but their five-seed, 200,000-episode study evaluates success, efficiency, team size, obstacle count, and component ablations together \cite{zheng2023encirclement}. This motivates testing whether our trap reward changes terminal outcomes and capture efficiency rather than merely increasing shaped return.
-
-Evaluation methodology is a separate concern from environment design. Gorsane et al. identify inconsistent seed counts, evaluation budgets, and uncertainty reporting across cooperative MARL studies and propose a standardized protocol \cite{gorsane2022}. Our official protocol follows the same principles at smaller project scale: independent training seeds, fixed evaluation manifests, held-out tasks, per-seed reporting, confidence intervals, and preservation of raw artifacts. The validated diagnostic uses only one checkpoint pair and therefore cannot substitute for this protocol.
-
-\subsection{Hybrid and Assisted Control}
-
-Hybrid controllers combine learned actions with a geometric, model-based, or heuristic control signal. Akinmolayan et al. blend a classical interception vector with PPO and anneal the blend during training \cite{akinmolayan2026}. Labyrinth Breach contains a related optional controller feature: the Sentinel action can be blended with a direction toward the tracked Runner. The active diagnostic configuration uses a Sentinel pursuit strength of 0.15. This makes action assistance a potential confound rather than a minor implementation detail. The coefficient is disclosed and assist-off performance is reported.
-
-\subsection{Explainability and Policy Interpretation}
-
-Explainable reinforcement learning is increasingly relevant for autonomous robots because strong performance alone does not show why a learned policy acts as it does. Cetin et al. apply SHAP to deep RL counter-drone decisions and show how feature attribution can make an interception policy more transparent \cite{cetin2024shap}. A recent XMARL survey frames interpretability at multiple levels: individual decisions, interaction mechanisms, team strategy emergence, and system-level performance \cite{sheng2026xai}. Labyrinth Breach follows this multi-level framing with artifact-level explanations rather than image saliency. Raw observations and actions support individual inspection, replay events expose interaction mechanisms, coordination metrics summarize emergent team strategies, and paired ablations test system-level dependencies. Full SHAP analysis is left as an extension because our deployed PPO policies use role-specific continuous actions, ray groups, memory features, and multi-agent coupling. Applying SHAP without careful feature grouping would risk producing visually attractive but weak explanations.
+Akinmolayan et al.\ \cite{hybrid} combine a predictive interception rule with a learned controller. Such a hybrid changes what counts as learned behavior. In our game a steering aid can point an agent toward an opponent even when its network proposes another direction. We therefore report the coefficient of the blend and evaluate the same policy with that coefficient set to zero. Holding the coefficient fixed in the wall experiment also matters because an opening can change whether a target is visible to the aid.
 
 \begin{table*}[t]
 \centering
-\caption{Comparison with recent learning-based pursuit-evasion systems and benchmarks. ``Dynamic topology'' means obstacles change connectivity during an episode, not only that agents move.}
-\label{tab:related_comparison}
+\caption{How the experimental question changes across pursuit studies. The last column identifies the specific design choice that affects comparisons with Labyrinth Breach.}
+\label{tab:literature}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{p{2.5cm}p{1.35cm}p{1.7cm}p{1.7cm}p{1.65cm}p{1.65cm}p{2.1cm}}
+\begin{tabular}{@{}p{.175\textwidth}p{.225\textwidth}p{.235\textwidth}p{.30\textwidth}@{}}
 \toprule
-Work & Teams & Control & Sensing & Environment & Validation & Primary emphasis \\
+Study & Task & Main experimental variable & Implication for this study\\
 \midrule
-De Souza Jr. et al. \cite{desouza2020} & Multi-pursuer, one evader & Non-holonomic & Local ordered neighbors & Open pursuit area & Simulation + drones & Decentralized pursuit and formation \\
-Kouzeghar et al. \cite{kouzeghar2023} & Pursuer + scout roles & Aerial & Local neighbors & Random obstacles & Simulation + drones & Pursuit and scouting \\
-DualCL \cite{chen2023dualcl} & Multi-pursuer, one evader & 3-D aerial & Global state & Generated obstacles & Simulation + drones & Dual curriculum and transfer \\
-Gonultas and Isler \cite{gonultas2024} & 1v1 & Car-like dynamics & Sensor constrained & Indoor obstacles & Simulation + ground robots & Dynamics and sensing constraints \\
-MatrixWorld \cite{matrixworld2023} & Variable & Discrete grid & Configurable & Static grid topology & Simulation & Safety, co-evolution, autocurricula \\
-ViPER \cite{viper2025} & Multi-pursuer, evaders & Planar/aerial & Visibility limited & Multiply connected maps & Simulation + aerial hardware & Distributed visibility clearing \\
-EPG/R2PS \cite{lu2025epg,lu2026r2ps} & Graph pursuit & Discrete graph & Full/partial & Cross-graph & Simulation & Topology transfer and robust belief \\
-Akinmolayan et al. \cite{akinmolayan2026} & 4v3 extension & Hybrid continuous & Radar + communication & Bounded defense arena & Simulation & Classical/PPO blending and self-play \\
-Labyrinth Breach & 3v2 learned teams & Continuous planar & Rays + vector memory & Changing 3-D maze & Unity simulation & Topology shifts, exit evasion, auditable metrics \\
+de Souza et al.\ \cite{desouza} & Decentralized pursuit by constrained vehicles & Team behavior under nonholonomic motion & Our agents change planar direction without a vehicle steering model.\\[3pt]
+Kouzeghar et al.\ \cite{kouz} & Pursuit of multiple aerial targets & Pursuit and scouting in a heterogeneous swarm & Here three pursuers share one network throughout both captures.\\[3pt]
+MatrixWorld \cite{matrix} & Adversarial play on a grid & Resolution of simultaneous movement conflicts & A capture here depends on distance after continuous motion.\\[3pt]
+DualCL \cite{dual} & Pursuit of a fast aerial evader & Adaptation of both training difficulty and environment & We change the deployment conditions after a fixed curriculum.\\[3pt]
+Zheng et al.\ \cite{zheng} & Obstacle-assisted encirclement & Use of obstacles to limit escape directions & A wall may help a pursuer block an exit or prevent it reaching the target.\\[3pt]
+ViPER \cite{viper} & Visibility-based clearing & Distributed search with graph attention & A wall in our simulator can block motion while a bearing remains available.\\[3pt]
+Xu and Dang \cite{xu} & Pursuit in a bounded grid & Patterns of pursuit and evasion learned by both teams & We use geometry to label events and separate exits from survival.\\[3pt]
+EPG \cite{epg} & Pursuit on previously unseen graphs & Learning across a family of graphs & Both sides here transfer together from a single training layout.\\[3pt]
+R2PS \cite{r2ps} & Graph pursuit under partial information & Robust pursuit with uncertain evader location & Our memory feature does not represent a distribution over hidden states.\\[3pt]
+Akinmolayan et al.\ \cite{hybrid} & Interception under hybrid control & Combining learned and geometric control & Steering remains enabled in both arms of the wall comparison.\\[3pt]
+Labyrinth Breach & Three pursuers, two evaders and two exits & Passage schedule, steering and layout & First capture splits a single episode into two distinct pursuit phases.\\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\begin{table*}[t]
+\subsection{What a coordination event establishes}
+
+Consider a Sentinel that blocks an exit shortly before a teammate completes a capture. The outcome alone gives little guidance about the contribution of the guard. A centralized critic can use information about other agents during training \cite{lowe}. COMA \cite{coma} evaluates an agent's action relative to alternatives while conditioning on its teammates' actions. MACA \cite{maca} considers contributions from individual, joint and correlated actions. In pursuit specifically, MA2MB \cite{ma2mb} combines adversary modeling with advice between agents. These approaches address how to learn from interactions. Our detectors address a narrower measurement question. They record whether agents occupied a configuration that could have helped to stop a Runner.
+
+The distinction matters for comparing published scores. Xu and Dang \cite{xu} report 99.9\% pursuit success over 1,000 trials in their grid game. In our game a single exit ends the contest even if another evader has already been caught. Comparing percentages across those settings would mix changes in the success condition, sensing, motion and opponent behavior. Table~\ref{tab:literature} organizes the studies by which of these features they vary. We reserve direct numerical comparisons for controllers run in Labyrinth Breach.
+
+\begin{figure*}[t]
 \centering
-\caption{State-of-the-art positioning. Reported performance is taken from the original papers when a directly stated number is available. Differences in environment, sensing, dynamics, and episode rules prevent direct ranking.}
-\label{tab:sota_positioning}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{p{2.55cm}p{3.0cm}p{4.25cm}p{4.65cm}}
+\includegraphics[width=\textwidth]{fig_mazes.pdf}
+\caption{Maze templates extracted from the Unity generator. Dark cells are permanent walls. Orange cells marked with a cross can open or close. White cells are traversable. Agent starts and exits vary across episodes and are omitted. The numeric labels identify layout seeds, independent of training seeds.}
+\label{fig:mazes}
+\end{figure*}
+
+\section{The pursuit game}
+
+\subsection{Outcomes and movement}
+
+Each episode starts with three active Sentinels, two active Runners and two exits. Each agent selects two continuous action components in $[-1,1]$ for motion in the horizontal plane. The configured movement speeds are 2.2 simulation units per second for Sentinels and 2.4 for Runners. The capture check uses Euclidean distance with a radius of 1.1 units. It has no separate line-of-sight requirement. A captured Runner leaves active play.
+
+We distinguish three mutually exclusive terminal events. A \emph{capture} means both Runners were caught. An \emph{exit} means an active Runner reached an exit. A \emph{timeout} means at least one Runner was still active when the clock expired. The evaluation limit is 180 seconds. The simulator checks termination at discrete steps, so the recorded duration can exceed the limit by a fraction of a second. For probabilities $p_C$, $p_E$ and $p_T$, the Runner win rate is $p_E+p_T=1-p_C$. Reporting all three events distinguishes a change in successful escapes from a change in games that run out of time.
+
+
+\subsection{State, transitions and objectives}
+
+Let $\mathcal I_S$ and $\mathcal I_R$ be the Sentinel and Runner sets. At decision time $t$, state $s_t$ includes the pose, velocity, activity flag and memory of each agent, the exit locations, the wall configuration and the episode clock. An agent receives $o_{it}=O_i(s_t)$ and proposes a two-dimensional action. The environment maps these proposals to movements, checks for captures and exits, updates the clock and records rewards. The induced game has two policies,
+\begin{equation}
+ a_{it}\sim\pi_{\theta_q}(\cdot\mid o_{it}),\quad
+ i\in\mathcal I_q,\quad q\in\{S,R\}.
+\end{equation}
+Agents of one role share parameters, yet different positions and memories can produce different actions. For the training side $q$, an individual trajectory contributes the discounted return
+\begin{equation}
+ G_{it}=\sum_{k=t}^{K_i}\gamma^{k-t}r_{ik},
+\end{equation}
+where $K_i$ is the last transition in the trajectory. During self-play, the distribution of $G_{it}$ changes as the opposing policy changes. Even with opposing team outcomes, the shaped rewards of all agents do not sum to zero. A policy that accumulates more shaped return can still lose more often.
+
+The number of active Runners also changes the game within a single episode. Let $N(t)$ be the number already captured. While $N(t)=0$, the pursuers must account for two possible escape routes. After the first capture, $N(t)=1$ and all three Sentinels can concentrate on the remaining target. We use this transition to distinguish games that end quickly without a capture from long games spent chasing the last Runner.
+
+\subsection{Layouts and wall movement}
+
+Figure~\ref{fig:mazes} shows the six layouts used for evaluation. The training layout is a fixed $13\times13$ grid with two movable wall positions. The five held-out layouts use the same grid dimensions. A randomized depth-first search connects the grid's odd-indexed interior cells. The generator then opens four extra connections to create loops and reserves five additional positions for movable walls. Each generated maze is connected even with those walls raised. The generator uses a separate placement routine to vary starts and exits across episodes. The transfer comparison thus changes the layout family and the number of movable positions together.
+
+At reset the movable walls are raised. During dynamic evaluation the controller attempts two toggles every 12 seconds. It rejects candidate walls within 1.75 units of an active agent and excludes walls marked to guard exits. The controller samples candidates with replacement. A logged shift counts a scheduled update, which may leave the same set of passages open. We cannot infer how often an individual agent used a newly opened passage from the shift count.
+
+\subsection{Observations and steering}
+
+The vector input contains 10 self-state variables, seven environment variables, six memory variables and ten values describing the two nearest active opponents. A horizontal fan of 14 rays for each Sentinel and 16 for each Runner adds six values per ray. The resulting input dimensions are 117 and 129. The environment variables include time remaining, the nearest exit, wall proximity and time to the next scheduled shift. Memory records information about a previously visible target.
+
+The opponent summary deserves particular attention. The simulator computes relative bearing and normalized distance before it checks visibility. It supplies these values together with a visibility flag and a proximity score, including when a wall obscures the opponent. An agent therefore has information about hidden opponents even if it ignores its memory. The task omits the full maze map but gives agents more information than a physical range sensor would provide.
+
+During assisted pursuit the controller blends the Sentinel's action $a$ with a direction $v$ toward the nearest visible Runner or its last known target. It adjusts $v$ near an obstacle. For normalized urgency $u\in[0,1]$, which rises as distance falls, the executed direction before movement processing is
+\begin{equation}
+ a'=(1-w)a+wv,\qquad w=\alpha(0.35+0.65u).
+\end{equation}
+If no target is available, the agent uses $a$ alone. The configured coefficient $\alpha$ is either zero or 0.15. Runner assistance is zero throughout evaluation.
+
+
+\begin{table}[t]
+\centering
+\caption{Input dimensions per agent. For the opponent summary, slots for missing opponents are padded.}
+\label{tab:features}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
-Work & Setting & Reported evidence in source work & Position relative to Labyrinth Breach \\
+Input & Sentinel & Runner\\
 \midrule
-Du et al. \cite{du2021uav} & Urban unauthorized-UAV pursuit with MARL & Journal study of cooperative UAV pursuit in urban airspace & Stronger urban-airspace framing. Labyrinth adds learned 3v2 evaders, exit objectives, changing maze topology, and run-provenance audit \\
-De Souza Jr. et al. \cite{desouza2020} & Decentralized multi-drone pursuit & Simulation plus physical drone transfer for non-holonomic agents & Stronger sim-to-real evidence. Labyrinth studies asymmetric two-team evasion and dynamic maze connectivity \\
-Peng et al. \cite{peng2025limited} & Multi-UAV pursuit with limited visual field and building occlusion & NAGC compared with MARL baselines in high-precision simulation, including ablations and generalization scenarios & Stronger algorithmic comparison. Labyrinth contributes a reproducible Unity benchmark with exit-directed evasion and artifact-gated evaluation \\
-Qu et al. \cite{qu2026usv} & Cooperative USV pursuit using MASAC, CTDE, LSTM, and staged reward guidance & Simulation evidence for cooperative capture against a dynamic target & Stronger maritime-domain specificity. Labyrinth contributes multi-role adversarial learning and dynamic indoor-like topology \\
-Xu and Dang \cite{xu2025emergent} & Bounded 2-D grid pursuit-evasion with MARL behavior mining & 99.9\% pursuer success in 1,000 randomized trials plus clustered behavior analysis & Stronger quantitative behavior mining in a simpler complete-information grid. Labyrinth uses continuous control, partial observability, and two goal-directed evaders \\
-Labyrinth Breach & Unity 3v2 dynamic maze, assist-off canonical evaluation & 30 policy-layout cells and 3,002 episodes: 42.2\% Sentinel win rate, 53.5\% escape rate, 20.3\% held-out pincer episode rate & Not a SOTA-performance claim. Evidence supports a difficult, balanced, auditable benchmark and motivates registered retraining extensions \\
+Position, velocity, heading, status, role & 10 & 10\\
+Time, exit, wall proximity, shift timer & 7 & 7\\
+Horizontal rays, six values each & $14\times6$ & $16\times6$\\
+Last observed target & 6 & 6\\
+Nearest two opponents & $2\times5$ & $2\times5$\\
+\midrule
+Input dimension & 117 & 129\\
+Continuous output dimension & 2 & 2\\
 \bottomrule
-\end{tabular}
-\end{table*}
-
-% ============================================================
-\section{Problem Formulation}
-% ============================================================
-
-We model the environment as a Partially Observable Stochastic Game (POSG) defined by the tuple
-\begin{equation}
-\mathcal{G}=\langle \mathcal{I},\mathcal{S},\{\mathcal{A}_i\},P,\{\Omega_i\},O,\{R_i\},\gamma\rangle,
-\end{equation}
-where $\mathcal{I}=\mathcal{I}_S\cup\mathcal{I}_R$ contains three Sentinels and two Runners. The global state $s_t\in\mathcal{S}$ contains agent poses and velocities, capture/escape states, exits, procedural maze state, and the active wall set. Each action $a_{i,t}=[u_{i,t}^{x},u_{i,t}^{z}]\in[-1,1]^2$ controls planar movement. Agent $i$ receives only $o_{i,t}=O_i(s_t)\in\Omega_i$, with 117 dimensions for a Sentinel and 129 for a Runner. The Unity transition kernel $P(s_{t+1}\mid s_t,\mathbf{a}_t)$ combines deterministic control code, collision handling, and seeded procedural events.
-
-Agents are homogeneous within a role but not across roles. Parameter sharing therefore gives
-\begin{equation}
-\pi_{\theta_S}(a_{i,t}\mid o_{i,t}),\ i\in\mathcal{I}_S,\qquad
-\pi_{\theta_R}(a_{j,t}\mid o_{j,t}),\ j\in\mathcal{I}_R.
-\end{equation}
-For role $q\in\{S,R\}$, PPO seeks parameters maximizing the expected discounted return against an opponent-policy mixture $\mu_{-q}$,
-\begin{equation}
-J_q(\theta_q,\mu_{-q})=
-\mathbb{E}_{\pi_{\theta_q},\,\pi_{-q}\sim\mu_{-q},\,P}
-\left[\sum_{t=0}^{T}\gamma^t r_{q,t}\right].
-\end{equation}
-Our self-play controller uses $\mu_{-q}=0.5\delta_{\theta_{-q}^{\mathrm{latest}}}+0.5\operatorname{Unif}(\mathcal{H}_{-q})$, where $\mathcal{H}_{-q}$ is a window of the ten most recent opponent snapshots. One role learns at a time. The learning role changes every 100,000 behavior steps, snapshots are saved every 20,000 steps, and the deployed opponent is resampled every 2,000 steps. This limits direct latest-policy cycling but does not make the game stationary. The environment is mixed-sum rather than strictly zero-sum. Terminal rewards are opposing, but role-specific shaping rewards need not sum to zero. Consequently, neither a Nash-equilibrium claim nor convergence to a game-theoretic solution follows from stable training curves or ELO values.
-
-The Sentinel team wins when both Runners are captured before timeout. The Runner side wins when at least one active Runner reaches an exit zone or when the episode reaches the active rule-config timeout. Official dynamic-maze runs use 180 seconds. Excluded legacy plots may use the earlier 120-second regime. Agent components use environment-managed termination rather than a serialized per-agent \texttt{MaxStep}. This detail matters because a trainer step is not equivalent to an episode step when five agents share two policies.
-
-Let $c_j(t)\in\{0,1\}$ indicate that Runner $j$ is captured and $e_j(t)\in\{0,1\}$ indicate escape. The terminal outcome is
-\begin{equation}
-y=
-\begin{cases}
-S, & \prod_{j\in\mathcal{I}_R} c_j(T)=1,\\
-R, & \max_j e_j(T)=1\ \text{or}\ T=T_{\max}.
-\end{cases}
-\end{equation}
-The episode-level Sentinel win estimator over $n$ completed episodes is $\hat{p}_S=n^{-1}\sum_{k=1}^{n}\mathbb{1}[y_k=S]$. We use Wilson score intervals for this binary proportion because the diagnostic contains small cells and rates near zero or one, where a normal approximation is unreliable.
-
-Dynamic topology is represented by a time-indexed traversability graph $G_t=(V,E_t)$. At a wall event, a seeded controller changes a bounded subset $\Delta E_t$ subject to a safety buffer around agents. Exit reachability follows from the generator invariant that spanning-tree passages are never converted into dynamic edges. It does not rely on the currently inert \texttt{ExitGuard} tag check. Thus $E_{t+1}=E_t\triangle\Delta E_t$. The policy does not observe $G_t$ globally. It must detect local changes through rays and context features. This produces a different problem from static procedural randomization, where a layout changes only between episodes.
-
-This formulation supports the study of asymmetric team interaction, coordinated pursuit, tactical escape behavior, partial observability, dynamic environment changes, and generalization to unseen layouts.
-
-% ============================================================
-\section{System Design}
-% ============================================================
-
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[
-font=\scriptsize,
-node distance=0.48cm and 0.52cm,
-block/.style={draw, rounded corners=2pt, align=center, minimum height=0.82cm, text width=2.28cm, fill=gray!8},
-wideblock/.style={draw, rounded corners=2pt, align=center, minimum height=0.82cm, text width=2.72cm, fill=gray!8},
-arrow/.style={-{Latex[length=2mm]}, thick}
-]
-\node[wideblock] (cfg) {Input configuration\\scene, rules, rewards\\policy seed, topology seed};
-\node[wideblock, right=of cfg] (env) {Unity environment\\3 Sentinels, 2 Runners\\exits, captures, walls};
-\node[wideblock, right=of env] (obs) {Agent interface\\vector state, ray fan\\last-known memory};
-\node[wideblock, right=of obs] (train) {PPO self-play\\role-shared policies\\curriculum transfer};
-\node[wideblock, right=of train] (ckpt) {Checkpoints\\Sentinel ONNX\\Runner ONNX};
-\node[wideblock, below=of ckpt] (eval) {Canonical evaluation\\seen + held-out layouts\\assist-off inference};
-\node[wideblock, left=of eval] (logs) {Raw artifacts\\episode, step, reward\\replay, metadata};
-\node[wideblock, left=of logs] (kpi) {KPI pipeline\\outcomes, timing\\coordination events};
-\node[wideblock, left=of kpi] (stats) {Statistics\\seed/layout balance\\CIs, paired deltas};
-\node[wideblock, left=of stats] (paper) {Outputs\\plots, tables\\audit report, manuscript};
-
-\draw[arrow] (cfg) -- (env);
-\draw[arrow] (env) -- (obs);
-\draw[arrow] (obs) -- (train);
-\draw[arrow] (train) -- (ckpt);
-\draw[arrow] (ckpt) -- (eval);
-\draw[arrow] (eval) -- (logs);
-\draw[arrow] (logs) -- (kpi);
-\draw[arrow] (kpi) -- (stats);
-\draw[arrow] (stats) -- (paper);
-\end{tikzpicture}
-\caption{Proposed methodology and evidence flow. The same seeded configuration controls training, evaluation, logging, KPI extraction, statistical analysis, and manuscript figures. Strict artifact validation excludes runs with missing logs, unknown seeds, or mismatched scene/rule/reward provenance from publication tables.}
-\label{fig:methodology_flow}
-\end{figure*}
-
-Figure~\ref{fig:methodology_flow} summarizes the complete workflow. The core design choice is that simulation, learning, evaluation, and reporting are not treated as separate manual steps. Instead, every paper result is generated from run-scoped artifacts and auditable metadata. This is intended to reduce the common MARL failure mode in which training curves, screenshots, and hand-selected demonstrations cannot be traced back to reproducible seeds and configurations.
-
-\subsection{Environment Structure}
-
-The implementation includes four scenes of increasing complexity:
-\begin{itemize}
-    \item \textbf{Open arena baseline:} flat arena with no walls.
-    \item \textbf{Static maze:} a fixed corridor topology with configurable placements.
-    \item \textbf{Dynamic maze:} walls shift at configurable intervals during episodes.
-    \item \textbf{Unseen evaluation maze:} novel layouts not encountered during training.
-\end{itemize}
-
-The dynamic maze is the core environment. Training uses a fixed base topology, while held-out evaluation topologies are generated deterministically from reserved seeds. In both cases, selected wall pillars can rise or lower on a timer. These shifts invalidate a fixed route during an episode and create trapping opportunities and escape adaptations in real time. Exit zones are placed explicitly for the Runner side, making evasion a goal-directed navigation task rather than pure survival.
-
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[
-font=\scriptsize,
-panel/.style={draw, rounded corners=2pt, minimum width=4.65cm, minimum height=3.45cm, fill=gray!4},
-agentS/.style={circle, draw=blue!70!black, fill=blue!18, inner sep=1.4pt},
-agentR/.style={circle, draw=red!70!black, fill=red!18, inner sep=1.4pt},
-exit/.style={draw=green!45!black, fill=green!18, minimum width=0.42cm, minimum height=0.22cm},
-wall/.style={fill=black!18, draw=black!35},
-dynwall/.style={fill=orange!28, draw=orange!70!black, densely dashed},
-arrow/.style={-{Latex[length=1.6mm]}, thick}
-]
-\node[panel] (p1) at (0,0) {};
-\node[anchor=north west] at ($(p1.north west)+(0.12,-0.12)$) {\textbf{A. Dynamic maze state}};
-\draw[step=0.55, gray!35] (-2.05,-1.35) grid (2.35,1.40);
-\draw[wall] (-2.05,0.30) rectangle (-0.95,0.85);
-\draw[wall] (-0.40,-1.35) rectangle (0.15,-0.25);
-\draw[dynwall] (0.70,0.30) rectangle (1.25,1.40);
-\node[exit] at (2.18,-1.05) {Exit};
-\node[agentS] at (-1.50,-0.75) {S};
-\node[agentS] at (-0.15,0.90) {S};
-\node[agentS] at (1.70,0.45) {S};
-\node[agentR] at (0.72,-0.70) {R};
-\node[agentR] at (1.60,-0.92) {R};
-\draw[blue!55, thin] (-0.15,0.90) circle (0.55);
-\draw[red!50, thin] (0.72,-0.70) -- ++(0.95,0.58);
-\node[anchor=south] at (0.70,1.45) {shifting wall};
-
-\node[panel] (p2) at (5.25,0) {};
-\node[anchor=north west] at ($(p2.north west)+(0.12,-0.12)$) {\textbf{B. Trap and exit denial}};
-\draw[step=0.55, gray!35] (3.20,-1.35) grid (7.60,1.40);
-\draw[wall] (3.75,-1.35) rectangle (4.30,0.30);
-\draw[wall] (5.40,0.30) rectangle (6.50,0.85);
-\node[exit] at (7.42,-0.90) {Exit};
-\node[agentR] at (6.15,-0.75) {R};
-\node[agentS] at (5.20,-0.55) {S};
-\node[agentS] at (6.05,0.20) {S};
-\node[agentS] at (6.88,-0.72) {S};
-\draw[arrow, blue!70!black] (5.20,-0.55) -- (5.82,-0.70);
-\draw[arrow, blue!70!black] (6.05,0.20) -- (6.12,-0.48);
-\draw[arrow, blue!70!black] (6.88,-0.72) -- (6.45,-0.75);
-\draw[arrow, red!70!black] (6.15,-0.75) -- (7.02,-0.90);
-\node[anchor=south] at (5.98,1.05) {pincer pressure};
-
-\node[panel] (p3) at (10.50,0) {};
-\node[anchor=north west] at ($(p3.north west)+(0.12,-0.12)$) {\textbf{C. Escape after wall shift}};
-\draw[step=0.55, gray!35] (8.45,-1.35) grid (12.85,1.40);
-\draw[wall] (9.00,0.30) rectangle (10.65,0.85);
-\draw[dynwall] (10.10,-1.35) rectangle (10.65,-0.25);
-\node[exit] at (12.68,0.95) {Exit};
-\node[agentR] at (10.95,-0.72) {R};
-\node[agentS] at (9.20,-0.80) {S};
-\node[agentS] at (9.85,0.05) {S};
-\node[agentS] at (11.70,-0.45) {S};
-\draw[arrow, red!70!black] (10.95,-0.72) -- (11.65,0.20);
-\draw[arrow, red!70!black] (11.65,0.20) -- (12.40,0.88);
-\draw[arrow, blue!70!black] (9.20,-0.80) -- (10.40,-0.75);
-\draw[arrow, blue!70!black] (11.70,-0.45) -- (11.25,-0.55);
-\node[anchor=south] at (10.65,1.05) {route change};
-\end{tikzpicture}
-\caption{Environment and qualitative behavior schematic. The panels show the core visual elements that matter for the method: dynamic walls, exit zones, local sensing, pincer pressure, exit denial, and route change after topology shifts. The figure is schematic rather than a raw Unity screenshot so the experimental variables remain legible in print.}
-\label{fig:environment_schematic}
-\end{figure*}
-
-Figure~\ref{fig:environment_schematic} provides the environment visual requested by reviewers. It emphasizes the state variables and behavioral events used by the evaluation pipeline rather than presenting a decorative screenshot. This makes the maze, agent roles, dynamic-wall mechanism, and qualitative behavior categories clear before the training details are introduced.
-
-\subsection{Seeded Topology Generation}
-
-Held-out mazes use a $13\times13$ occupancy grid containing a $6\times6$ lattice of candidate free cells. A seeded randomized depth-first search carves a spanning tree $E_{\mathrm{tree}}$ over all 36 cells. Four additional non-tree connections are opened permanently to reduce single-corridor degeneracy, and up to five further non-tree connections are marked as dynamic wall edges. The traversable graph is therefore
-\begin{equation}
-E_t=E_{\mathrm{tree}}\cup E_{\mathrm{loop}}\cup E_{\mathrm{dyn}}(t),
-\qquad E_{\mathrm{dyn}}(t)\subseteq E_{\mathrm{optional}}.
-\end{equation}
-Because $E_{\mathrm{tree}}$ is never removed, every generated topology remains connected even when all dynamic connections are raised. This is a construction-level safety property, not an empirical assumption. The reserved topology seeds are 101, 202, 303, 404, and 505. Topology seed $q_l$ is fixed within policy-layout cell $l$, whereas placement seed $q_l+k$ varies with episode $k$. Each episode row records both \texttt{maze\_layout\_id} and \texttt{maze\_topology\_seed}. This prevents placement randomization from being mislabeled as topology diversity.
-
-\subsection{Agent Architecture}
-
-The codebase separates agent logic, environment control, reward computation, sensing, and logging into distinct modules. \texttt{BaseAgent} handles movement, observation collection, and ML-Agents integration. \texttt{SentinelAgent} extends it with capture-radius logic and target tracking. \texttt{RunnerAgent} extends it with escape and captured-state management. The central \texttt{PursuitEvasionEnvController} manages episode lifecycle, capture detection, reward triggering, and terminal conditions.
+\end{tabular*}
+\end{table}
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[
-font=\scriptsize,
-node distance=0.42cm,
-block/.style={draw, rounded corners=2pt, align=center, minimum height=0.62cm, text width=2.1cm, fill=gray!8},
-smallblock/.style={draw, rounded corners=2pt, align=center, minimum height=0.56cm, text width=1.75cm, fill=gray!6},
-arrow/.style={-{Latex[length=1.5mm]}, thick}
-]
-\node[block] (obs) {Observation groups\\self, context, rays\\memory, opponents};
-\node[block, below=of obs] (enc) {Role-shared encoder\\2 hidden layers\\256 units};
-\node[smallblock, below left=0.40cm and 0.15cm of enc] (actor) {Actor head\\2-D action};
-\node[smallblock, below right=0.40cm and 0.15cm of enc] (value) {Value head\\PPO critic};
-\node[block, below=1.18cm of enc] (unity) {Unity controller\\movement, collision\\capture, escape};
-\node[block, below=of unity] (audit) {Evaluation artifacts\\events, rewards\\KPI summaries};
-\draw[arrow] (obs) -- (enc);
-\draw[arrow] (enc) -- (actor);
-\draw[arrow] (enc) -- (value);
-\draw[arrow] (actor) -- (unity);
-\draw[arrow] (unity) -- (audit);
-\draw[arrow, dashed] (unity.east) .. controls +(1.00,0.20) and +(1.00,-0.20) .. node[right, align=left] {next\\state} (obs.east);
+\begin{tikzpicture}[font=\footnotesize,box/.style={draw=ink,fill=ink!4,rounded corners=2pt,align=center,text width=3.15cm,minimum height=.87cm},arr/.style={-{Latex[length=1.6mm]},draw=ink,semithick}]
+\node[box,text width=7.15cm] (obs) at (0,0) {Agent observation\\Self state, context, rays, target memory, opponent summary};
+\node[box,fill=sea!8] (a) at (-1.94,-1.48) {Actor network\\Two layers of 256 units};
+\node[box] (v) at (1.94,-1.48) {Value network\\Training only};
+\node[box,fill=sea!8] (act) at (-1.94,-2.96) {Planar action\\Two components};
+\node[box,fill=rust!7] (aid) at (1.94,-2.96) {Steering rule\\Visible or stored target};
+\node[box,text width=7.15cm] (run) at (0,-4.44) {Motion controller and environment\\Blend, collision handling, capture and exit checks};
+\draw[arr] (obs.south -| a.north) -- (a.north);
+\draw[arr] (obs.south -| v.north) -- (v.north);
+\draw[arr] (a) -- (act);
+\draw[arr] (act.south) -- (run.north -| act.south);
+\draw[arr] (aid.south) -- (run.north -| aid.south);
 \end{tikzpicture}
-\caption{Role-specific PPO architecture used by the Sentinel and Runner policies. The figure describes the implemented ML-Agents actor-critic network and runtime controller path. It is not a transformer or attention architecture.}
-\label{fig:policy_architecture}
+\caption{The learned controller and the external steering rule. Each role has its own weights. The value network supplies a training signal. Only the actor and optional steering rule affect actions during evaluation.}
+\label{fig:agent}
 \end{figure}
 
-Figure~\ref{fig:policy_architecture} makes the model boundary explicit. The neural policy consumes grouped vector observations and outputs a two-dimensional continuous movement command, while Unity handles collision, capture, escape, optional assistance, and artifact logging outside the network. This separation is important because the optional geometric assistance and the evaluation-only baselines are controller-level interventions, not additional learned layers.
+Table~\ref{tab:features} separates fields that can convey similar information through different channels. Each ray reports normalized hit distance and indicators for a wall, exit, teammate, opponent or other object. The memory vector contains a relative target position, a validity flag, elapsed time since observation and confidence. The policy network has no recurrent layer. Consequently a memory-off experiment tests the contribution of this specific vector and its associated update rules. An agent can still use the separate opponent summary.
 
-The controller can optionally blend a learned direction $a_{i,t}$ with a geometric direction $h_{i,t}$:
-\begin{align}
-\widetilde{a}_{i,t}&=(1-\alpha_{i,t})a_{i,t}+\alpha_{i,t}h_{i,t},\\
-\alpha_{i,t}&=\operatorname{clip}\!\left(\rho_q[c_q+(1-c_q)u_{i,t}],0,1\right).
-\end{align}
-where $q$ is the role, $\rho_q$ is the configured assist strength, and $u_{i,t}$ increases as the visible or remembered target becomes nearer. The source uses $c_S=0.35$ for pursuit and $c_R=0.30$ for evasion, with obstacle-aware sliding applied to $h_{i,t}$. Training uses $\rho_S=0.15$ and $\rho_R=0$, but the canonical publication evaluation sets both to zero so reported policy behavior is unassisted. Since $h_{i,t}$ is computed outside the policy network, the matched assist-on intervention reinstates $\rho_S=0.15$ and measures a hybrid controller while retaining the checkpoint, topology, placements, and every other rule parameter.
+Figure~\ref{fig:agent} shows where steering enters the control loop. When the direct line to the target is obstructed, the controller can project the desired direction along the wall. Even with a small mixing weight, this can matter when the actor proposes little movement. The coefficient alone cannot establish how much a trajectory changed.
 
-\subsection{Observation Design}
+\subsection{Passage updates and reachability}
 
-The observation pipeline is state-based rather than camera-based. Table~\ref{tab:state_action} shows the complete breakdown. Each agent receives a flat vector containing self-state (position, velocity, heading, alive flag), environment context (time remaining, nearest exit distance and direction, wall proximity, wall shift timer), a fixed-height 360-degree planar horizontal ray fan, last-known-position memory for targets that have left line of sight, and a summary of the two nearest opponents including their relative position, visibility, and threat pressure.
-
-Sentinels cast 14 rays while Runners cast 16 rays. Each ray produces 6 floats: normalized hit distance and one-hot indicators for wall, exit, teammate, opponent, and other object types. This gives Runners wider sensing coverage because their survival depends on detecting threats from all directions.
-
-\begin{table}[t]
-\centering
-\caption{Observation and action space per agent role.}
-\label{tab:state_action}
-\begin{tabular}{lcc}
-\toprule
-Component & Sentinel & Runner \\
-\midrule
-Self state & 10 & 10 \\
-Environment context & 7 & 7 \\
-Ray perception (6 per ray) & 84 (14 rays) & 96 (16 rays) \\
-Last-known-position memory & 6 & 6 \\
-Opponent summary (2 nearest) & 10 & 10 \\
-\midrule
-\textbf{Total observation size} & \textbf{117} & \textbf{129} \\
-\midrule
-Action space & 2 continuous & 2 continuous \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Reward Design}
-
-The reward system uses the \texttt{v5\_active\_agents} configuration, which was iteratively developed to address three behavioral failure modes observed during training: (1)~free-rider collapse, where one Sentinel learns to capture while others idle, (2)~cluster convergence, where all Sentinels chase the same Runner in a single file, and (3)~passive evasion, where Runners survive by standing still rather than actively seeking exits.
-
-The reward function combines terminal win/loss signals with individual distance-based shaping for pursuit and evasion \cite{sheikh2020combined}, anti-clustering penalties, idle penalties, exit-seeking shaping, and a tactical coordination layer that rewards events detected by a dedicated \texttt{TrapEventDetector} module. The tactical layer rewards pincer formations, corridor control, exit denial, and dead-end forcing. All weights are loaded from YAML configuration files at runtime. Table~\ref{tab:rewards} lists the final reward weights.
-
-For agent $i$, the implemented per-step reward can be written as
+For a generated maze, let $G_0$ contain the spanning-tree passages and the permanent loops. Represent a movable passage by an edge in a set $B$. The graph available after update $j$ is $G_j=(V,E_0\cup B_j)$ with $B_j\subseteq B$. If the controller toggles a passage twice during one update, it ends in its initial state. Writing $U_j$ for the set toggled an odd number of times gives
 \begin{equation}
-r_{i,t}=r^{\mathrm{terminal}}_{i,t}+\sum_{k\in\mathcal{D}}w_{i,k}\,g_k(\Delta d_{k,t})+
-\sum_{m\in\mathcal{E}}w_{i,m}\,\phi_m(s_t,\mathbf{a}_t),
+ B_{j+1}=B_j\triangle U_j .
 \end{equation}
-where $\mathcal{D}$ contains distance-progress terms and $\mathcal{E}$ contains discrete behavioral and tactical events. For a target distance $d_t$, the shaping gate is
-\begin{equation}
-g(\Delta d_t)=\mathbb{1}(|\Delta d_t|>\delta)
-\min\left(1,\frac{|\Delta d_t|}{\kappa}\right),
-\end{equation}
-with the sign and coefficient selected by whether the change is desirable. Sentinel chase progress uses $\Delta d_t=d_{t-1}-d_t$. Runner evasion uses $\Delta d_t=d_t-d_{t-1}$ while inside a configured threat radius. Exit approach again uses $d_{t-1}-d_t$. The source defaults use a $0.08$ movement dead-zone for pursuit/evasion and $0.05$ for exit approach.
+Every generated configuration contains the original spanning tree. This guarantees graph connectivity, even with all movable passages closed. It does not guarantee that an agent of finite width can negotiate every turn under continuous control. Nor does it ensure that a Runner can reach an exit before a Sentinel arrives.
 
-The shaping terms are not proven potential-based and may therefore change the optimal policy, not merely accelerate learning. This is a deliberate engineering tradeoff, but it makes reward ablation essential. We evaluate outcomes separately from shaped return so that an increase in accumulated shaping reward cannot be mistaken for improved capture or escape behavior.
+The maze generator uses separate random choices for carving passages, adding connections and placing agents. Starting from a spanning tree prevents a wall update from disconnecting the generated graph. It also limits the interpretation of the benchmark. An opening can shorten a route but cannot restore connectivity to a previously isolated component. Tasks involving a closing door that completely cuts off an exit would require a different generator.
+
+\section{Training and evaluation}
+
+\subsection{Policy training}
+
+All Sentinels share one feedforward policy, and all Runners share a second policy with separate parameters. Each policy has two hidden layers of 256 units and uses normalized inputs. We trained one such pair for each seed in $\{42,101,202,606,707\}$. Training alternated the learning side every 100,000 trainer steps. The self-play configuration saved a snapshot every 20,000 steps, kept a window of ten snapshots and selected an opponent every 2,000 steps with probability 0.5 of using the latest model.
+
+The first stage used fixed starts and exits. The second randomized both. These static stages used a 150-second time limit. Stage three introduced one wall toggle every 20 seconds. Stage four requested three toggles every eight seconds. Both dynamic stages used a 180-second limit. The last checkpoint of each stage initialized the next stage. The evaluation schedule of two toggles every 12 seconds differs from the final training schedule, including on the familiar layout.
+
+Each stage allocated 1.5 million trainer samples to each role, for a total budget of six million samples per role and seed. Samples accumulate across agents that share a policy. We use this count because three Sentinels and two Runners can contribute different numbers of samples per environment step. Table~\ref{tab:ppo} gives the optimizer settings.
 
 \begin{table}[t]
 \centering
-\caption{Reward weights (\texttt{v5\_active\_agents} configuration).}
-\label{tab:rewards}
-\begin{tabular}{lc}
+\caption{PPO settings for both roles. The learning rate, entropy coefficient and clipping parameter follow linear schedules.}
+\label{tab:ppo}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
-\textbf{Sentinel Rewards} & Weight \\
+Parameter & Stages 1--2 & Stages 3--4\\
 \midrule
-Team full capture (win) & $+1.0$ \\
-Timeout or escape (loss) & $-1.0$ \\
-Individual capture bonus & $+0.25$ \\
-Chase progress (per step) & $+0.004$ \\
-Chase regression & $-0.003$ \\
-Cluster penalty & $-0.015$ \\
-Idle penalty & $-0.002$ \\
-Wall loop penalty & $-0.002$ \\
-Exploration visit bonus & $+0.001$ \\
-Orbit stall penalty & $-0.003$ \\
-\midrule
-\textbf{Runner Rewards} & Weight \\
-\midrule
-Team exit success (win) & $+1.0$ \\
-Both captured (loss) & $-1.0$ \\
-Tagged individually & $-0.2$ \\
-Survival step bonus & $+0.0001$ \\
-Exit approach bonus & $+0.005$ \\
-Exit approach regression & $-0.002$ \\
-Evade progress & $+0.001$ \\
-Threat approach penalty & $-0.002$ \\
-Wall loop penalty & $-0.001$ \\
-Exploration visit bonus & $+0.001$ \\
-Orbit stall penalty & $-0.003$ \\
+Initial learning rate & $3\times10^{-4}$ & $2.5\times10^{-4}$\\
+Batch / buffer size & 2,048 / 20,480 & 2,048 / 40,960\\
+Initial entropy coefficient & 0.005 & 0.004\\
+Initial clipping parameter & 0.2 & 0.2\\
+Discount / GAE parameter & 0.99 / 0.95 & 0.99 / 0.95\\
+Epochs per update & 3 & 4\\
+Time horizon & 128 & 160\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
 
-\subsection{Logging and Reproducibility}
+The same reward configuration applied at all four stages. The configured team rewards are $+1$ for a win and $-1$ for a loss. The capturing Sentinel receives an additional $0.25$ and the captured Runner incurs a $0.20$ penalty. Shaping terms reward chase progress, exploration and movement toward exits, and penalize clustering, idling and repeated movement near walls. The Sentinel reward also uses geometric events such as pincer formations ($0.025$) and exit pressure ($0.020$). These terms make shaped return a poor substitute for independent measures of success. We evaluate the terminal events directly.
 
-Each training and evaluation run produces four CSV artifacts under a run-specific directory: \texttt{episode\_log.csv} (per-episode outcomes and totals), \texttt{agent\_step\_log.csv} (per-step positions, actions, and distances), \texttt{reward\_audit.csv} (per-event reward attribution by agent, category, and magnitude), and \texttt{replay\_events.csv} (timestamped capture, escape, wall-shift, and tactical events). This structure ties every reported metric back to raw per-step evidence.
 
-The Python launcher writes a second provenance layer containing the run manifest, seed, exact training or inference command, Git state, configuration snapshots, and SHA-256 hashes. Unity receives the repository root and requested scene through explicit environment variables. Runtime override files select curriculum, rule, and reward configurations. Episode rows repeat the effective scene and configuration names, allowing the audit to compare requested and observed provenance rather than trusting launcher metadata alone.
+\subsection{Optimization and checkpoint transfer}
 
-A run is publication-valid only when all required artifacts are non-empty, the seed and run identifier are known, at least one episode is complete, and the observed scene/rule/reward tuple matches the manifest. This strictness detected an earlier 18-cell matrix in which the standalone silently loaded its default scene and configuration. That matrix is retained with an \texttt{INVALIDATED.md} marker but excluded from every reported result. The failure case demonstrates why artifact existence without semantic provenance is insufficient.
-
-The same rule applies to retries. ML-Agents \texttt{--force} replaces trainer outputs but does not truncate CSV files written independently by Unity. A corrected training retry was therefore stopped when its V5 rows were found appended to legacy reward rows. The launcher now deletes the complete target run directory before a forced launch and writes an explicit \texttt{running} status before starting Unity. The mixed directory is preserved as invalidated audit evidence, never as a source of checkpoints or results.
-
-\begin{table}[t]
-\centering
-\caption{Reviewer-facing artifact map in the public repository.}
-\label{tab:artifact_map}
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{p{2.7cm}p{4.4cm}}
-\toprule
-Artifact & Purpose \\
-\midrule
-Unity scripts & Agent control, sensing, reward logic, episode lifecycle, and CSV logging implementation \\
-Configuration files & Trainer, reward, rule, curriculum, ablation, and evaluation manifests \\
-Setup validator & Environment and repository preflight checks before experiments \\
-Policy evaluator & Fixed-checkpoint inference launcher with metadata and log routing \\
-Readiness auditor & Gate-level audit for manuscript, training, evaluation, ablation, and reproducibility status \\
-Unit tests & Evaluation isolation and publication metric calculations \\
-Evaluation summaries & Canonical assist-off 30-cell evaluation summaries and statistics \\
-Diagnostic baselines & Random and geometric-heuristic action-override evaluations with aggregate CSV/JSON outputs \\
-Official summaries & Learning curves, paired ablations, readiness reports, and power analysis outputs \\
-Memory-off checkpoint summary & Completed seed-202 memory-off stage-4 KPI and artifact summary in \path{results/official_summary/} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-% ============================================================
-\section{Training and Evaluation Setup}
-% ============================================================
-
-\subsection{Training Algorithm}
-
-We train both behaviors with PPO using parameter sharing within each team and asymmetric self-play across teams. All three Sentinels share a single policy network, and both Runners share a separate one. Table~\ref{tab:hyperparams} lists the official maze-stage hyperparameters. The excluded legacy open-arena trainer used a 1024 batch and a 64-step horizon and is not part of the four-stage official matrix. The learning rate follows a linear decay schedule over the training run. A prototype MA-POCA YAML exists, but it is not a valid matched baseline: team-group registration, equalized budgets, self-play controls, and independent validation would be required before reporting a MA-POCA comparison. No MA-POCA result or support claim is made here.
-
-For role $q$, let $r_t(\theta_q)=\pi_{\theta_q}(a_t\mid o_t)/\pi_{\theta_q^{\mathrm{old}}}(a_t\mid o_t)$ and let $\widehat{A}_{q,t}$ be the generalized advantage estimate. The policy term optimized by PPO is
+For one role, let $\rho_t(\theta)$ be the ratio between the current and previously sampled action likelihoods. With advantage estimate $\widehat A_t$ and clipping width $\epsilon$, the PPO policy term is
 \begin{align}
-L_q^{\mathrm{clip}}(\theta_q)=\mathbb{E}_t\big[\min\big(&r_t(\theta_q)\widehat{A}_{q,t},\nonumber\\
-&\operatorname{clip}(r_t(\theta_q),1-\epsilon,1+\epsilon)\widehat{A}_{q,t}\big)\big].
+ L^{\mathrm{clip}}(\theta)=\mathbb E_t\big[\min\{&
+ \rho_t(\theta)\widehat A_t,\nonumber\\
+ &\mathrm{clip}(\rho_t(\theta),1-\epsilon,1+\epsilon)\widehat A_t\}\big].
 \end{align}
-The implementation combines this term with a value loss and entropy bonus. This objective is applied independently to the Sentinel and Runner parameter sets. It does not centralize the critic across opposing roles. Checkpoint transfer initializes both $\theta_S$ and $\theta_R$ at the next curriculum stage, while optimizer progress and the new stage budget are recorded in run metadata.
+The trainer also fits a value function and includes an entropy bonus. Each role learns from its own observations with a separate critic. Using a snapshot of the opponent for a block of steps gives the learning side a temporarily fixed opponent. Later blocks can sample earlier snapshots. The resulting self-play rating is relative to that changing pool.
 
 \begin{table}[t]
-\centering
-\caption{PPO hyperparameters (shared by both behaviors).}
-\label{tab:hyperparams}
-\begin{tabular}{lcc}
-\toprule
-Parameter & Static Maze & Dynamic Maze \\
-\midrule
-Learning rate & $3.0{\times}10^{-4}$ & $2.5{\times}10^{-4}$ \\
-Batch size & 2048 & 2048 \\
-Buffer size & 20480 & 40960 \\
-Entropy ($\beta$) & $5.0{\times}10^{-3}$ & $4.0{\times}10^{-3}$ \\
-Clip range ($\epsilon$) & 0.2 & 0.2 \\
-GAE $\lambda$ & 0.95 & 0.95 \\
-Discount ($\gamma$) & 0.99 & 0.99 \\
-Epochs per update & 3 & 4 \\
-Hidden units & 256 & 256 \\
-Hidden layers & 2 & 2 \\
-Time horizon & 128 & 160 \\
-Sentinel max steps & 1{,}500{,}000 & 1{,}500{,}000 \\
-Runner max steps & 1{,}500{,}000 & 1{,}500{,}000 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Curriculum and Transfer Learning}
-
-Training follows a four-stage curriculum with transfer learning, motivated by evidence that staged difficulty helps agents discover coordination skills that are hard to learn from sparse reward alone \cite{grupen2021,zhang2023curriculum}. Each stage uses \texttt{--initialize-from} to bootstrap both role policies from the previous stage's checkpoint. The network architecture (256 hidden units, 2 layers) remains identical across stages so the parameter tensors are compatible.
-
-Table~\ref{tab:curriculum} reports the implemented progression from the canonical curriculum YAML. Stage~1 uses a fixed static maze and fixed spawn/exit locations. Stage~2 randomizes spawn and exit locations in the same maze family. Stage~3 introduces one wall shift every 20 seconds. Stage~4 increases the shift frequency to 8 seconds, raises shift intensity from one to three wall changes, and changes the training maze seed from 42 to 84. This is more precise than describing the legacy open-arena plot as the official curriculum.
-
-All four stages use the same \texttt{reward\_v5\_active\_agents} definition. A partial 590-episode Stage~1 run was invalidated when an audit found that earlier manifests switched reward definitions between static and dynamic stages. Such a switch would confound curriculum difficulty with reward design. Its first V5 retry was also invalidated because old and new append-only logs shared a run directory. Under simultaneous training, equal limits then froze the faster-accumulating three-agent Sentinel trainer before Runner finished. A 3:2-budget retry avoided that timing error but was also excluded: Sentinel wins fell from 92\% in its first 100 episodes to 8\% in its last 100 episodes, evidence of latest-policy cycling rather than stable improvement. Opponent-snapshot self-play corrected the simultaneous-update design, but a source-level audit showed that retaining 3:2 limits would instead create a final 500k Sentinel-only tail under the ghost controller's equal-step turns. That partial run was also invalidated. The final configuration combines snapshot self-play with equal per-policy sample limits. The launcher refuses official training unless reward, clean-retry, role-budget, and self-play audits pass.
-
-ML-Agents counts one wrapped-trainer step for each acting-agent transition. Its ghost controller changes the learning team after an equal number of wrapped-trainer steps and is designed to give every team the same trainer-step count. We therefore use 1.5M transition samples for each role per stage, so both optimizers receive equal sample budgets and finish self-play together. With role-level parameter sharing, these samples correspond to 0.5M Sentinel team decision cycles and 0.75M Runner team decision cycles because three Sentinels act per cycle but only two Runners do. We disclose both units rather than calling them equivalent. The matched direct-dynamic control uses 6M samples per role, exactly the aggregate four-stage curriculum budget.
-
-\begin{table}[t]
-\centering
-\caption{Implemented four-stage curriculum. Step budgets are Sentinel/Runner trainer steps.}
+\caption{Curriculum and deployment schedules. Each training stage uses 1.5 million samples per role. Cadence is in simulated seconds and the toggle count is a requested maximum.}
 \label{tab:curriculum}
-\begin{tabular}{p{2.0cm}p{1.7cm}p{1.45cm}p{1.35cm}}
+\centering\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
 \toprule
-Stage & Topology & Steps & Transfer \\
+Stage & Placements & Limit (s) & Cadence & Toggles\\
 \midrule
-1. Static fixed & Static, seed 42 & 1.5M/1.5M & None \\
-2. Static random & Static, seed 42 & 1.5M/1.5M & Stage 1 \\
-3. Dynamic low & 20 s, intensity 1 & 1.5M/1.5M & Stage 2 \\
-4. Dynamic high & 8 s, intensity 3 & 1.5M/1.5M & Stage 3 \\
+1 & Fixed & 150 & Off & 0\\
+2 & Randomized & 150 & Off & 0\\
+3 & Randomized & 180 & 20 & 1\\
+4 & Randomized & 180 & 8 & 3\\
 \midrule
-\textit{Evaluation} & Seen + 5 held out & None & Stage 4 \\
+D and A & Randomized & 180 & 12 & 2\\
+S & Randomized & 180 & Off & 0\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
 
-\subsection{Evaluation Protocol}
+The training schedule in Table~\ref{tab:curriculum} changes several variables together. At stage three, the time limit, optimizer settings and wall schedule all change. A difference in return across that boundary cannot isolate the effect of wall movement. Likewise, a policy transferred to a new stage inherits a starting representation learned against a particular opponent. The five independent training runs replicate this entire sequence.
 
-We evaluate trained policies in inference mode using fixed ONNX checkpoints. The strengthened publication protocol uses five policy seeds (42, 101, 202, 606, 707), one seen dynamic-maze split, and at least five held-out unseen layout seeds (101, 202, 303, 404, 505). Each policy-layout cell targets 100 completed episodes. A 30-minute wall-clock cap is a failure timeout rather than the sampling unit. All evaluation runs use deterministic action selection with seeded spawn/episode randomization and must produce run-scoped raw logs: \texttt{episode\_log.csv}, \texttt{agent\_step\_log.csv}, \texttt{reward\_audit.csv}, and \texttt{replay\_events.csv}. A run is excluded from publication tables if the episode target, any required log, metadata file, or KPI summary is missing.
+\subsection{Reward design and credit assignment}
 
-The seen and held-out rule files are matched on agent speed, capture radius, timeout, wall-shift interval and intensity, sensing, zero action assistance, and all enabled randomization switches. Only the split identifier, topology seed, and placement/event seed differ. A machine-readable control audit compares the nested YAML fields before launch and rejects a matrix with any unregistered difference. The action-assist-on and dynamic-wall-off matrices use a parallel single-intervention audit: the former may change only the two assist coefficients, and the latter may change only \texttt{dynamic\_walls.enabled}.
+The reward design grew out of three behaviors observed during development. One pursuer could collect most of the captures while its teammates waited. Several pursuers could follow the same target in single file. A Runner could also survive for long periods without approaching an exit. These observations motivated individual capture, separation and exit-progress terms. They do not establish that the terms resolved those behaviors.
 
-The evaluation protocol reports outcome metrics (Sentinel win rate, Runner win rate, escape rate, survival time, and capture times), coordination metrics (pincer episode rate, trap frequency, corridor-block events, exit-denial events, Sentinel spread, and Runner separation), path metrics (path efficiency and route-change proxies after wall shifts), and ablation deltas. Primary results use zero action assistance. The paired assist-on matrix quantifies how much the optional hybrid controller changes those results.
-
-\subsection{Metric Definitions}
-
-For event type $m$, let $C_{k,m}$ be its count in episode $k$. We distinguish an episode prevalence from an event intensity:
+For a movement that changes the relevant distance by $\Delta$, the default shaping code uses a dead zone $\delta$ and a scale of 1.6 simulation units,
 \begin{equation}
-\widehat{P}_m=\frac{1}{n}\sum_{k=1}^{n}\mathbb{1}[C_{k,m}>0],\qquad
-\overline{C}_m=\frac{1}{n}\sum_{k=1}^{n}C_{k,m}.
+ g(\Delta)=\mathbf{1}\{|\Delta|>\delta\}
+            \min(1,|\Delta|/1.6).
 \end{equation}
-Calling both quantities a ``rate'' would be ambiguous, so exported summaries use names such as \texttt{pincer\_episode\_rate} and \texttt{pincer\_events\_per\_episode}. Trap success is conditional:
-\begin{equation}
-\widehat{P}_{\mathrm{trap\to win}}=
-\frac{\sum_k\mathbb{1}[C_{k,\mathrm{trap}}>0\land y_k=S]}
-{\sum_k\mathbb{1}[C_{k,\mathrm{trap}}>0]}.
-\end{equation}
+The sign of the change selects the progress or regression coefficient in Table~\ref{tab:weights}. For pursuit and exit approach, progress means a decrease in distance. For evasion, it means an increase in separation from the threat. The default dead zones are 0.08 for pursuit and evasion and 0.05 for exit approach. Evasion shaping applies only if the previous or current threat distance lies within 4.5 units.
 
-At step $t$, Sentinel spread is the mean pairwise distance among active Sentinels,
-\begin{equation}
-D_S(t)=\binom{|\mathcal{I}_S^t|}{2}^{-1}\sum_{i<j}\|x_i(t)-x_j(t)\|_2,
-\end{equation}
-with an analogous Runner separation $D_R(t)$. Each spread is averaged over snapshots within an episode and then equally across episodes. Path length is $L_i=\sum_t\|x_i(t)-x_i(t-1)\|_2$, with positions keyed by episode and agent so resets are not counted as motion. Capture times come from replay-event \texttt{time\_seconds}. Runner survival ends at that Runner's capture or at episode termination and is averaged over runner-episodes. For a wall shift at $\tau$ and one-second window $w$, route response is
-\begin{equation}
-\begin{aligned}
-\theta_{j,\tau}&=\cos^{-1}\!\left(\frac{u^-\!\cdot u^+}{\|u^-\|\|u^+\|}\right),\\
-u^-&=x_j(\tau)-x_j(\tau-w),\\
-u^+&=x_j(\tau+w)-x_j(\tau).
-\end{aligned}
-\end{equation}
-We report mean absolute deflection and the fraction with $\theta_{j,\tau}\ge45^\circ$. Windows with less than 0.05~m displacement are excluded as directionally undefined.
-
-\subsection{Statistical Analysis Plan}
-
-The independent training seed is the unit of replication for policy-level claims. Episodes from the same checkpoint are not treated as independent policy replicates. We report each seed separately, then the mean and standard deviation across trained policies. Binary outcomes receive Wilson intervals within a policy/layout cell. For aggregate comparisons, a hierarchical bootstrap resamples policy seeds, then layouts, then episodes to preserve the nested design. Training uses the fixed \texttt{max\_steps} budgets in Table~\ref{tab:curriculum}. The YAML episode-count and win-rate thresholds are audited post hoc and do not terminate ML-Agents training.
-
-Training curves are exported directly from each audited ML-Agents TensorBoard event file. Curves include cumulative reward, episode length, self-play ELO, entropy, policy loss, and value loss. They are aligned by role, curriculum stage, and normalized within-stage trainer progress. No run is admitted unless its completion audit passes. At every matched scalar step, the plot reports per-seed traces, the arithmetic mean, and a two-sided 95\% Student-$t$ interval across independent policy seeds. With five seeds the interval remains descriptive and potentially wide. Smoothing is limited to the summary aggregation already performed by ML-Agents.
-
-The full condition contains $5\times6\times100=3{,}000$ completed evaluation episodes. Applying the same budget to five ablations yields a planned minimum of 18,000 completed episodes after all retrained checkpoints are available. This count does not create 18,000 independent policy replicates: inference about training variability remains limited to five policy seeds. The larger within-cell count instead stabilizes per-topology outcome and timing estimates.
-
-For metric observation $z_{s,l,k}$ from policy seed $s$, layout $l$, and episode $k$, the layout-balanced estimator is
-\begin{equation}
-\widehat{M}=\frac{1}{|\mathcal{S}|}\sum_{s\in\mathcal{S}}
-\frac{1}{|\mathcal{L}|}\sum_{l\in\mathcal{L}}
-\left(\frac{1}{n_{s,l}}\sum_{k=1}^{n_{s,l}}z_{s,l,k}\right).
-\end{equation}
-This prevents fast-terminating layouts from receiving more weight merely because they produce more episodes. The fixed-count protocol makes episode-weighted and layout-balanced estimates closer, but both are exported. Ablation effects are paired by training seed and evaluation layout:
-\begin{equation}
-\Delta_{a,s,l}=M_{\mathrm{full},s,l}-M_{a,s,l},
-\end{equation}
-where $a$ denotes an ablated component, $s$ a policy seed, and $l$ a layout. We report the mean paired effect, a 95\% bootstrap interval, and the raw per-seed values. With only five policy seeds, interval width and effect consistency matter more than a binary significance threshold.
-For descriptive scale we also report the paired standardized effect
-\begin{equation}
-d_z=\overline{\Delta}_a/s(\Delta_a),
-\end{equation}
-along with the fraction of matched seed-topology cells having the modal effect sign. We retain the raw metric units because $d_z$ is unstable with a small policy-seed sample or when paired variance is near zero. The corresponding two-sided paired-$t$ power function is
-\begin{equation}
-\pi(d,n)=\Pr\!\left(\left|T_{n-1,\,d\sqrt{n}}\right|>
-t_{1-\alpha/2,n-1}\right),
-\end{equation}
-where $T_{\nu,\lambda}$ is noncentral $t$. At $\alpha=0.05$, $n=5$, and 80\% power, numerical inversion gives $|d_z|\approx1.68$. Thus even five seeds detect only large effects: more episodes improve within-cell precision but not policy-level power, and a nonsignificant seed test is not evidence of no effect. The exported power audit also reports thresholds of 3.26 for three seeds and 1.00 for ten.
-
-For outcome metric $M$, the topology generalization gap for policy seed $s$ is
-\begin{equation}
-G_s=M_{s,\mathrm{seen}}-\frac{1}{5}\sum_{l\in\mathcal{L}_{\mathrm{held}}}M_{s,l}.
-\end{equation}
-For Sentinel win rate, $G_s>0$ means Sentinel success decreases on held-out topologies. For Runner escape rate, $G_s>0$ means Runner escape success decreases. We state the role perspective for every gap rather than assigning one global ``favorable'' direction. We report the five held-out values alongside $G_s$ so that a favorable mean cannot hide a topology-specific failure. The statistics pipeline bootstraps each $G_s$ by resampling the seen episodes and then held-out layouts and their episodes. It also exports a balanced two-way decomposition of policy-seed variation, layout variation, interaction, and finite-cell error from the cell means. No test treats the five layouts as five independently trained policies.
-
-For held-out cell mean $\bar z_{s,l}$, the descriptive random-effects decomposition is
-\begin{equation}
-\bar z_{s,l}=\mu+a_s+b_l+u_{s,l},\qquad
-\operatorname{Var}(\bar z)=\sigma_a^2+\sigma_b^2+\sigma_u^2,
-\end{equation}
-where $a_s$ is policy-seed variation, $b_l$ is layout variation, and $u_{s,l}$ combines seed and layout interaction with finite-cell estimation error. Method-of-moments components are truncated at zero and reported as variance fractions. With only five policy seeds they are descriptive rather than precise population estimates.
-
-\begin{table*}[t]
+\begin{table}[t]
 \centering
-\caption{Pre-registered ablation questions and acceptance evidence. Each condition uses policy seeds 42, 101, 202, 606, and 707 and the same held-out layouts.}
-\label{tab:ablation_design}
+\caption{Configured reward coefficients. A dash marks a term specific to the other role. Distance terms scale with progress and event terms depend on detector triggers.}
+\label{tab:weights}
 \footnotesize
-\begin{tabular}{p{2.5cm}p{3.4cm}p{4.1cm}p{4.0cm}}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
-Ablation & Controlled change & Primary metrics & Interpretation \\
+Signal & Sentinel & Runner\\
 \midrule
-Memory off & Retrain with the last-known-position subsystem disabled & Win/escape rate, capture time, reacquisition delay & Tests whether explicit system memory helps under occlusion \\
-Tactical reward off & Retrain with trap/pincer/corridor/exit-denial rewards zeroed & Outcome rates and event prevalence/intensity & Separates coordination behavior from reward accounting \\
-Dynamic walls off & Evaluate the same policies with matched topology/placement seeds & Survival, path length, route-change proxy & Measures the cost of within-episode topology changes \\
-Direct dynamic training & Retrain without checkpoint transfer and match total environment steps & Learning curve, final outcome rates, seed variance & Tests the curriculum hypothesis \\
-Action assist on & Evaluate the same policies with Sentinel pursuit blend restored to 0.15 & All outcome and coordination metrics & Quantifies non-policy control contribution relative to the canonical assist-off evaluation \\
+Team win / loss & $+1/-1$ & $+1/-1$\\
+Individual capture / being caught & $+0.25$ & $-0.20$\\
+Step / survival & $-0.0003$ & $+0.0001$\\
+Pursuit progress / regression & $+.004/-.003$ & ---\\
+Evasion progress / regression & --- & $+.001/-.002$\\
+Exit progress / regression & --- & $+.005/-.002$\\
+Exploration visit & $+.001$ & $+.001$\\
+Wall loop & $-.002$ & $-.001$\\
+Orbit stall & $-.003$ & $-.003$\\
+Cluster / idle & $-.015/-.002$ & ---\\
+Team separation & --- & $+.003$\\
+Encirclement / exit guard & $+.020/+.012$ & ---\\
+\midrule
+Pincer / opposite-side enclosure & $+.025/+.025$ & ---\\
+Dead end / exit pressure & $+.020/+.020$ & ---\\
+Corridor control & $+.018$ & ---\\
 \bottomrule
-\end{tabular}
-\end{table*}
+\end{tabular*}
+\end{table}
 
-Memory, tactical-reward, and curriculum ablations alter the learning problem and therefore require paired retraining for every policy seed. Dynamic-wall and action-assist ablations are deployment-time interventions on the same checkpoints. Pairing the policy and episode/topology seeds isolates the immediate contribution of those mechanisms. We do not mix these two ablation types in one effect estimate.
+The tactical bonuses introduce a measurement issue. Rewarding a pincer can increase the frequency of that configuration even when it provides no advantage in catching a Runner. Conversely, a lone Sentinel may intercept a Runner quickly enough that no second Sentinel can join it. We report episode-level event prevalence and terminal outcomes separately. Determining whether the tactical bonuses caused a change in team behavior requires policies trained with and without those bonuses under otherwise common conditions.
 
-The machine-readable suite pre-registers signs under the convention \emph{canonical full minus condition}: shorter reacquisition with memory, higher tactical-event prevalence with tactical shaping, a smaller absolute transfer gap after curriculum training, higher Sentinel win rate with assist on, and stronger route deflection with dynamic walls. Metrics outside these hypotheses are explicitly exploratory. Disagreement with a registered sign is reported as a negative result rather than relabeled post hoc.
+\subsection{Three deployment conditions}
 
-The memory intervention is a system-level ablation rather than a neural-input-only mask. It writes zeros into the fixed six-dimensional memory observation, stops last-known-target updates, and prevents the pursuit-assist controller from falling back to a remembered target when no opponent is visible. This preserves observation dimensionality and network compatibility, and any measured effect is attributed to the complete explicit-memory subsystem.
+We froze both policies and ran deterministic inference. Each checkpoint pair played on the training layout and on generated layouts with seeds 101, 202, 303, 404 and 505. The policy and layout seed indices are separate. The evaluation seed follows the policy seed. In each condition the five pairs crossed with six layouts produce 30 cells. We retained all completed episodes, including one additional episode in each of two cells that finished just after the target of 100. The three conditions in Table~\ref{tab:design} use the same checkpoint hashes for each role within each training seed.
 
-% ============================================================
-\section{Empirical Results}
-% ============================================================
+\begin{table}[t]
+\centering
+\caption{Evaluation design. The last two columns count episodes. The familiar maze was used in training.}
+\label{tab:design}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+Condition & Walls & $\alpha$ & Familiar & Held out\\
+\midrule
+D & Shifting & 0 & 501 & 2,501\\
+A & Shifting & 0.15 & 500 & 2,500\\
+S & Fixed & 0.15 & 500 & 2,500\\
+\bottomrule
+\end{tabular*}
+\end{table}
 
-\noindent\textbf{Evidence scope.} This section reports the completed
-publication-evaluation evidence used for the paper: five independently trained
-curriculum policy seeds, fixed-count seen and held-out topology evaluation,
-low-cost control policies, two paired deployment interventions, and a completed
-single-seed memory-off retraining checkpoint audit. Full paired retraining
-analyses for memory, tactical reward shaping, and direct dynamic training are
-specified in the ablation protocol but are treated as registered extensions
-rather than primary evidence for the claims below.
+Condition D measures performance without the steering aid. The difference A minus D estimates the change associated with adding assistance under shifting walls. The difference A minus S estimates the change associated with enabling the wall schedule under assistance. D and S differ on both factors. There is no unassisted fixed-wall cell, so the interaction between assistance and wall movement is unidentified.
 
-The official five-seed curriculum baseline reached 20/20 audited training
-runs. Figure~\ref{fig:official_training_reward} summarizes the exported
-TensorBoard reward traces for the five independent policy seeds. The curve
-export contains 28,320 scalar rows and is generated from
-\texttt{results/official\_summary/training\_curves/}. It is an audited
-learning-curve artifact, not a stopping criterion: all official stages use
-fixed trainer step budgets.
+The timer in the observation changes with the wall schedule. The wall comparison therefore includes the information that a shift is approaching and any effects of the simulator's position correction after a shift. We retain episodes that end before the first scheduled update. Selecting only episodes that survive until a shift would change the population being compared.
+
+\subsection{Measurements and uncertainty}
+
+We calculate each rate within a cell and give the five held-out layouts equal weight. For metric $y$, let $y_{s\ell c}$ denote the cell estimate for training seed $s$, layout $\ell$ and condition $c$. With $H$ the set of held-out layouts and $f$ the familiar maze, define
+\begin{align}
+ m_{sc}&=\tfrac{1}{5}\sum_{\ell\in H}y_{s\ell c},\\
+ d_s^{\mathrm{layout}}&=m_{sD}-y_{sfD},\\
+ d_s^{\mathrm{assist}}&=m_{sA}-m_{sD},\\
+ d_s^{\mathrm{walls}}&=m_{sA}-m_{sS}.
+\end{align}
+Pairing is by policy and layout. Episode numbers do not establish matched trajectories. For each contrast we report the mean of five differences and an approximate 95\% Student interval $\bar d\pm t_{0.975,4}\,\mathrm{SD}(d_s)/\sqrt{5}$. These intervals characterize variation over training and evaluation seeds conditional on the chosen layouts. With five pairs the assumption of normally distributed differences is difficult to assess. We show individual differences and treat the intervals as descriptive, with no adjustment for multiple comparisons.
+
+We record the fraction of episodes containing a pincer or exit-pressure event. The default pincer detector requires two Sentinels within four units of a Runner with a dot product of at most $-0.45$ between their normalized directions from the Runner. Exit pressure requires a Sentinel within 2.25 units of an exit and an active Runner within eight units of the same exit. The detector samples once per second and accepts events with recorded duration of at least 0.8 seconds. These geometric proxies can register incidental encounters. The sampling interval also limits their temporal precision.
+
+We use the fraction of active agent records with horizontal speed below 0.1 units per second to describe movement. Within each cell we pool records separately by role and discard rows marked inactive or belonging to unfinished episodes. Long episodes contribute more records. A stationary agent could be guarding an exit, so we avoid interpreting low speed as a navigation failure.
+
+The original experiment plan proposed comparing turns around wall shifts. Fixed-wall runs provide no corresponding shift events. Without a reference schedule for those runs the proposed comparison is undefined. The duration, timeout and motion analyses below are exploratory. We chose the 30-second split after examining the distributions.
+
+
+\subsection{From training logs to fixed-policy evaluation}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize,b/.style={rounded corners=2pt,draw=ink,text width=3.55cm,align=center,minimum height=1.12cm,fill=ink!4},a/.style={-{Latex[length=1.8mm]},thick,ink}]
+\node[b] (t) at (0,0) {Training\\5 seeds $\times$ 4 stages\\20 completed runs};
+\node[b] (p) at (4.4,0) {Checkpoint pairs\\5 Sentinel policies\\5 Runner policies};
+\node[b,fill=sea!9] (e) at (8.8,0) {Frozen policies\\6 layouts $\times$ 3 conditions\\per policy pair};
+\node[b,fill=sea!9] (r) at (13.2,0) {90 evaluation cells\\9,002 games\\3 terminal outcomes};
+\node[b] (m) at (0,-1.76) {Training records\\28,320 scalar observations\\over six measures};
+\node[b,fill=rust!8] (s) at (4.4,-1.76) {Scripted controls\\2 matchups $\times$ 6 layouts\\302 separate games};
+\node[b,fill=rust!8] (c) at (8.8,-1.76) {Reference summaries\\Random, geometric\\and learned matchups};
+\node[b,fill=sea!9] (d) at (13.2,-1.76) {Paired analysis\\Average over layouts\\then over policy pairs};
+\draw[a] (t)--(p);\draw[a] (p)--(e);\draw[a] (e)--(r);\draw[a] (t)--(m);
+\draw[a] (s)--(c);\draw[a] (e)--(c);\draw[a] (r)--(d);
+\end{tikzpicture}
+\caption{Three sources of evidence. Training traces describe the optimization process. Frozen checkpoint pairs support comparisons across conditions. Scripted controls change both teams and supply separate reference scores.}
+\label{fig:flow}
+\end{figure*}
+
+Figure~\ref{fig:flow} distinguishes the observations used to describe training from the episodes used to estimate performance. At training time, the identities of the learning side and its opponent change. The two role trainers also accumulate samples at different rates. During evaluation, the checkpoint files remain fixed and the outcome belongs to the game as a whole. Pooling these two kinds of records would change both the controller and the unit of observation.
+
+Each evaluation cell has an episode file, an event replay, an agent-step log and an audit of reward and coordination events. Episode identifiers restart in each run. We join on deployment condition, training seed, layout and episode identifier. Only episodes with a terminal record contribute to the analysis. We take the first capture timestamp from the replay and count captures independently from the terminal log. These two sources agree on the number of captures for all 9,002 completed episodes.
+
+For the first-capture analysis, let $F$ denote the first tag time, with $F=\infty$ when neither Runner is caught. Define
+\begin{equation}
+ T_2=\min(F,T),\qquad T_1=T-T_2.
+\end{equation}
+Here $T_2$ counts time with two active Runners and $T_1$ counts time with one. Both use the full episode population. An escape before any tag contributes the entire episode to $T_2$ and zero to $T_1$. In contrast, restricting analysis to games with a first capture would select a subset whose membership can change with the intervention.
+
+\section{Results}
+
+\subsection{Learning across four stages}
+
+\panel{fig_learning.pdf}{Return, self-play rating and trainer-reported episode length over four stages. Thin lines show the five independent policy seeds and the dark line is their mean. Each point summarizes a block of 100,000 samples within one stage. The shaded stages are randomized static training and the final dynamic stage. We break the lines at checkpoint transfer.}{fig:learning}
+
+\panel{fig_optimization.pdf}{Optimization diagnostics for the same training runs. The columns separate the two roles. Each block first averages the scalar readings available for a single seed and then weights the seeds equally. Policy and value losses use the trainer's own reporting cadence. The vertical scales differ by panel.}{fig:optim}
+
+All 20 curriculum stages completed. The training archive contains 28,320 scalar readings across the six quantities in Figs.~\ref{fig:learning} and \ref{fig:optim}. We group steps into 100,000-sample blocks within a stage so a change of stage never enters a moving average. Table~\ref{tab:trainend} reports the last block of each stage. The fixed step budget determined the checkpoint used for evaluation. We did not select checkpoints by the height of a reward or rating curve.
+
+\begin{table}[t]
+\centering
+\caption{Last 100,000 samples of each training stage, averaged within seed and then across five seeds. Length is the trainer's episode-length scalar. The two roles have separate training streams.}
+\label{tab:trainend}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrrr@{}}
+\toprule
+Stage & Role & Return & Rating & Length & Entropy\\
+\midrule
+1 & Sentinel & $-1.067$ & 1057 & 263.8 & 1.387\\
+  & Runner   & $+0.949$ & 1740 & 159.5 & 1.358\\
+2 & Sentinel & $-0.051$ & 1272 & 411.8 & 1.375\\
+  & Runner   & $-0.138$ & 1245 & 371.6 & 1.325\\
+3 & Sentinel & $-0.038$ & 1209 & 309.3 & 1.353\\
+  & Runner   & $-0.165$ & 1202 & 274.6 & 1.273\\
+4 & Sentinel & $-0.261$ & 1191 & 239.4 & 1.325\\
+  & Runner   & $+0.059$ & 1245 & 276.6 & 1.211\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The first stage ended with a large separation between roles. Runners averaged $+0.949$ in cumulative reward while Sentinels averaged $-1.067$. Once placements varied, the Runner average fell below zero and the Sentinel average moved closer to zero. Both were negative at the end of stages two and three. This is entirely possible with separate movement costs and shaping rewards. It is one reason to avoid reading a team win rate from these curves.
+
+The final block of the last stage shows lower policy entropy than the corresponding block in stage one for both teams. The entropy coefficient decays during training, and the distribution of states changes across stages. Neither the decrease in entropy nor the much narrower gap in ratings establishes convergence. In particular, a team can become more predictable against the opponents it encounters while remaining vulnerable to a new opponent. We next examine the same pairs after both networks have stopped learning.
+
+\begin{table}[t]
+\centering
+\caption{Unassisted dynamic evaluation. Values are means and sample standard deviations across five familiar and 25 held-out cells. This spread describes the cells. Intervals for paired differences use five training seeds.}
+\label{tab:canonical}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Measure & Familiar & Held out\\
+\midrule
+Full capture (\%) & $41.53\pm5.59$ & $42.18\pm8.16$\\
+Exit (\%) & $52.87\pm8.28$ & $53.46\pm9.65$\\
+Timeout (\%) & $5.60\pm3.51$ & $4.36\pm3.58$\\
+Duration (s) & $27.44\pm8.83$ & $24.63\pm7.03$\\
+Time to full capture (s) & $23.70\pm5.09$ & $22.79\pm4.04$\\
+Pincer (\%) & $22.56\pm4.53$ & $20.27\pm4.55$\\
+Corridor block (\%) & $3.99\pm2.00$ & $2.48\pm1.87$\\
+Exit pressure (\%) & $42.71\pm3.28$ & $39.19\pm4.71$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+
+\subsection{Similar team scores conceal different responses to new layouts}
+
+Table~\ref{tab:canonical} summarizes the reference matchup. Without assistance, Sentinels won 208 of 501 games on the familiar maze and 1,055 of 2,501 games on the five held-out mazes. The remaining held-out games ended with 1,337 exits and 109 timeouts. The layout-balanced capture rate rose from 41.53\% to 42.18\%, a difference of $0.65$ percentage points (pp) with a 95\% interval of \CI{-4.54}{5.83} pp. The corresponding exit rates were 52.87\% and 53.46\%. These estimates allow for both modest losses and modest gains on the selected mazes.
 
 \begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_official_training_reward.pdf}
-    \caption{Audited five-seed official curriculum reward curves exported from
-    TensorBoard scalars. The official gate uses fixed trainer step budgets. The
-    plotted curves are diagnostic summaries of completed training.}
-    \label{fig:official_training_reward}
+\centering
+\includegraphics[width=\linewidth]{fig_layouts.pdf}
+\caption{Percentage of games ending in full capture without steering assistance. Rows identify independently trained policy pairs. The last column averages the five held-out layouts, excluding the training maze. Each entry before that column represents 100 or 101 episodes.}
+\label{fig:layout}
 \end{figure}
 
-Figure~\ref{fig:official_training_elo} reports the corresponding self-play ELO
-traces. ELO is useful for detecting cycling and relative opponent difficulty,
-but it is not treated as a game-theoretic equilibrium certificate.
+Figure~\ref{fig:layout} shows why averaging across pairs can obscure a practically relevant difference. The pair trained with seed 202 fell from 43.0\% to 37.6\% full capture, while seed 707 rose from 41.0\% to 46.3\%. The largest separation between pairs occurred on layout 303, where seed 101 won 26 of 100 games and seed 606 won 55. A single policy pair would give a very different account of the difficulty of that maze depending on which pair was chosen.
+
+\subsection{Steering assistance had mixed effects}
+
+On the held-out mazes, the assisted Sentinels won 43.44\% of games with shifting walls. Relative to the unassisted rate of 42.18\%, the mean change was $+1.26$ pp \CI{-5.98}{8.50}. Capture rates rose for three pairs and fell for two, with changes ranging from $-5.00$ to $+7.80$ pp. The controller can use the steering signal only when a visible or remembered target is available. The episode summaries do not report how often the blend was active, so the comparison measures the effect of making assistance available.
+
+\subsection{Shifting walls mainly affected long encounters}
+
+With assistance held fixed, 1,285 of the 2,500 held-out games in condition A recorded a wall update. The other 1,215 ended before any update was logged. In condition S the walls stayed fixed throughout. The median duration was 12.33 seconds in both conditions, close to the first scheduled shift. By 60 seconds only 196 games remained in progress with shifting walls, compared with 252 with fixed walls (Fig.~\ref{fig:duration}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.98\textwidth]{fig_duration.pdf}
+\caption{Assisted pursuit on the five held-out mazes. Panels a and b show the fraction of the original 2,500 episodes per condition still in progress, with different vertical scales. The dotted line marks the first scheduled wall update. Panel c connects each pair's timeout rate under fixed walls (squares) and shifting walls (circles). Each point summarizes 500 episodes.}
+\label{fig:duration}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Held-out results with pursuit assistance fixed at 0.15. Differences are shifting minus fixed, in percentage points for rates and seconds for times. Brackets give approximate 95\% intervals across the five policy pairs.}
+\label{tab:wall}
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrl@{}}
+\toprule
+Measure & Fixed & Shifting & Change & Interval\\
+\midrule
+Full capture (\%) &40.12&43.44&$+3.32$&\CI{-2.77}{9.41}\\
+Exit (\%) &52.68&51.64&$-1.04$&\CI{-5.95}{3.87}\\
+Timeout (\%) &7.20&4.92&$-2.28$&\CI{-4.04}{-0.52}\\
+\midrule
+Duration (s) &28.24&24.79&$-3.45$&\CI{-6.38}{-0.51}\\
+First 30 s &14.63&14.70&$+0.07$&\CI{-0.61}{0.75}\\
+Beyond 30 s &13.61&10.09&$-3.52$&\CI{-6.68}{-0.35}\\
+\midrule
+Pincer (\%) &17.52&19.36&$+1.84$&\CI{-1.71}{5.39}\\
+Exit pressure (\%) &36.84&37.88&$+1.04$&\CI{-2.20}{4.28}\\
+Slow Sentinel (\%) &15.54&10.38&$-5.16$&\CI{-7.31}{-3.01}\\
+Slow Runner (\%) &32.60&25.15&$-7.45$&\CI{-13.74}{-1.16}\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+To locate the difference in mean duration, we split each episode of length $T$ seconds into two contributions,
+\begin{equation}
+ T=\min(T,30)+\max(T-30,0).
+\end{equation}
+An episode ending at 12 seconds contributes 12 seconds to the first term and zero to the second. Both means therefore use every episode. The contribution from the first 30 seconds changed by only $+0.07$ seconds, while the contribution from later play fell by 3.52 seconds (Table~\ref{tab:wall}). The latter decreased for every policy pair. This accounts for the difference in mean duration without requiring that the typical chase ended sooner.
+
+Timeouts fell by 57 games. Full captures rose by 83 and exits fell by 26. These are changes in marginal counts. We cannot identify which specific episodes would have switched from timeout to capture under the other schedule. In particular, seed 42 produced fewer timeouts \emph{and} fewer captures when walls moved (Table~\ref{tab:pairs}). The other four pairs recorded more captures. The mean increase of 3.32 pp remains imprecise.
+
+We also averaged over the five policy pairs separately for each maze. The timeout rate fell on every held-out layout, by 1.2 to 3.0 pp. Changes in capture rate ranged from $-1.0$ pp on layout 505 to $+8.2$ pp on layout 202. On layout 505, the four-point increase in exits more than offset the three-point decline in timeouts. This is a second view of the same games, so it provides no additional independent replications.
+
+\begin{table}[t]
+\centering
+\caption{Changes under shifting walls for each assisted pair on held-out mazes. Rates are in percentage points. Negative duration means shorter games with shifting walls.}
+\label{tab:pairs}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrr@{}}
+\toprule
+Seed & Capture & Exit & Timeout & Duration (s)\\
+\midrule
+42  & $-4.6$ & $+5.4$ & $-0.8$ & $-0.55$\\
+101 & $+3.2$ & $-2.4$ & $-0.8$ & $-2.62$\\
+202 & $+5.0$ & $-1.2$ & $-3.8$ & $-6.89$\\
+606 & $+4.2$ & $-1.6$ & $-2.6$ & $-2.76$\\
+707 & $+8.8$ & $-5.4$ & $-3.4$ & $-4.42$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+
+\subsection{When does a pursuit stall?}
+
+\panel{fig_first_capture.pdf}{Time spent pursuing the last Runner. Panel a gives the fraction of all games in which one Runner remained active at each elapsed second. Games that already ended contribute zero. Panel b splits the mean difference in game duration into time before and after the first capture. Negative values indicate less time in the corresponding phase with shifting walls.}{fig:tag}
+
+A pursuit can reach the time limit without either Runner being caught, or it can continue for a long time after one Runner has been caught. These are distinct failure modes. The former may reflect a team that never closes the initial distance. The latter leaves a numerical advantage of three pursuers against one evader. The event logs allow us to separate the two without assigning a tactical intention to any agent.
+
+\begin{table}[t]
+\centering
+\caption{All held-out episodes classified by final event and number of Runners caught. D is unassisted. S and A use the same steering aid with fixed and shifting walls, respectively.}
+\label{tab:states}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Terminal history & D & S & A\\
+\midrule
+Exit before any capture & 880 & 879 & 839\\
+Timeout before any capture & 9 & 9 & 3\\
+One capture, then exit & 457 & 438 & 452\\
+One capture, then timeout & 100 & 171 & 120\\
+Two captures & 1,055 & 1,003 & 1,086\\
+\midrule
+All episodes & 2,501 & 2,500 & 2,500\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Table~\ref{tab:states} shows that 171 of 180 timeouts with fixed walls and 120 of 123 with shifting walls followed a first capture. Thus 51 of the 57 fewer timeouts were in games ending with a single Runner still active. As a proportion of all games, the frequency of this outcome fell from 6.84\% to 4.80\%, a change of $-2.04$ pp \CI{-3.72}{-0.36}. Timeouts without a capture fell by only six games. The proportion of games with at least one capture rose from 64.48\% to 66.32\%.
+
+The exit counts reveal a second distinction. Exits before a capture fell by 40, while exits after a capture rose by 14. Their sum gives the decline of 26 exits observed at the team level. It would be misleading to describe this net difference as a uniform improvement in exit defense. More games reached the one-Runner phase under the shifting schedule, and the composition of those games can differ.
+
+Figure~\ref{fig:tag} uses the replay timestamps to measure time in each phase. The average contribution from two active Runners fell from 9.38 to 8.68 seconds. The remaining contribution, with one Runner active, fell from 18.86 to 16.12 seconds. The latter accounts for 2.74 seconds of the 3.45-second total decrease. Its approximate interval spans zero, $[-5.83,0.35]$ seconds. The phase split is descriptive and a second-sample estimate could differ substantially.
+
+For seed 42 the two-Runner phase shortened by 1.64 seconds while the one-Runner phase lengthened by 1.09 seconds. The mean game still ended sooner. This seed illustrates why a change in overall completion time need not imply faster pursuit of the final Runner for every team.
+
+\subsection{Variation across individual policy and layout pairs}
+
+\panel{fig_paired.pdf}{Held-out cell differences with assistance fixed. Each entry compares 100 games with shifting walls against 100 with fixed walls. Teal denotes a decrease and orange an increase. Each panel uses its own color scale, with zero at the center.}{fig:cells}
+
+Averaging over layouts reduced the timeout rate for every policy pair. Averaging over policies gave the same direction for every held-out layout. The individual cells reveal exceptions (Fig.~\ref{fig:cells}). Of the 25 combinations, 20 showed fewer timeouts, three showed no change and two showed more. Both increases occurred for seed 42, on layouts 202 and 303. By contrast, seed 202 had fewer timeouts on every layout. A general statement about all policy--maze combinations would miss this interaction.
+
+\begin{table}[t]
+\centering
+\caption{Held-out results by layout. Each row averages five policy pairs, with 500 games per condition on each maze. Capture and timeout are percentages. Duration is in seconds.}
+\label{tab:bymaze}
+\footnotesize
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Capture}&\multicolumn{2}{c}{Timeout}&\multicolumn{2}{c}{Duration}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Maze&S&A&S&A&S&A\\
+\midrule
+101 &39.8&41.4&5.6&3.8&24.26&21.79\\
+202 &40.4&48.6&8.8&6.2&30.87&27.12\\
+303 &36.4&41.6&4.8&3.6&24.30&22.86\\
+404 &38.4&41.0&7.8&5.0&29.45&24.14\\
+505 &45.6&44.6&9.0&6.0&32.32&28.05\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+On layout 404 the mean duration fell by 5.31 seconds, the largest reduction across layouts. The largest rise in capture rate occurred elsewhere, on layout 202 (Table~\ref{tab:bymaze}). The geometry of a maze that prolongs a contest may differ from the geometry that favors one side. Five layouts are too few to fit a model linking graph features to the size of either change.
+
+\subsection{Sensitivity to the time threshold and sample composition}
 
 \begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_official_training_elo.pdf}
-    \caption{Audited five-seed self-play ELO traces. Stable or increasing ELO
-    does not imply Nash convergence. It is used as a training diagnostic.}
-    \label{fig:official_training_elo}
+\centering
+\includegraphics[width=.98\linewidth]{fig_horizon.pdf}
+\caption{Change in average time beyond a threshold $h$ with shifting walls. The dotted line marks 30 seconds. The band gives pointwise 95\% Student intervals over the five paired seed means. Neighboring points share the same games.}
+\label{fig:horizon}
 \end{figure}
 
-\subsection{Canonical Assist-Off Evaluation}
-
-The canonical evaluation uses the five trained curriculum policy seeds
-$(42,101,202,606,707)$, one seen topology, five held-out topologies, and a
-target of 100 completed episodes per policy-topology cell. This yields 30
-completed cells and 3,002 episodes because two cells slightly exceeded the
-target before shutdown. Every reported row comes from the canonical evaluation
-aggregate and passed the strict publication-evaluation audit.
+The 30-second split is a convenient summary of a continuous distribution. To examine the consequences of that choice we compute $R(h)=\mathbb{E}[(T-h)_+]$ from every game. For a nonnegative duration, this equals the area under the fraction of games still in progress after $h$,
+\begin{equation}
+ R(h)=\int_h^\infty \Pr(T>u)\,du .
+\end{equation}
+We estimate the difference $R_A(h)-R_S(h)$ at three-second intervals (Fig.~\ref{fig:horizon}). At $h=0$ the difference equals the mean duration change. It is $-3.56$ seconds at 12 seconds, $-3.52$ at 30, $-2.95$ at 60 and $-1.45$ at 120. Thus the two distributions still differ well beyond the first opportunity for a wall update. These pointwise comparisons reuse the same sample. A simultaneous confidence band would be needed for a claim about the entire curve.
 
 \begin{table}[t]
 \centering
-\caption{Canonical assist-off evaluation over five policy seeds. Values are
-means over policy-topology cells. The second number is the across-cell standard
-deviation.}
-\label{tab:official_eval}
+\caption{Sensitivity of the assisted wall contrast to omitting one seed or one layout. Each range spans five recalculated estimates. These ranges describe influence, not confidence intervals.}
+\label{tab:omit}
 \footnotesize
-\begin{tabular}{lcc}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
 \toprule
-Metric & Seen & Five held-out topologies \\
+Measure & Omit one seed & Omit one layout\\
 \midrule
-Cells / episodes & 5 / 501 & 25 / 2,501 \\
-Sentinel win rate & 41.5\% $\pm$ 5.6 & 42.2\% $\pm$ 8.2 \\
-Runner win rate & 58.5\% $\pm$ 5.6 & 57.8\% $\pm$ 8.2 \\
-Escape rate & 52.9\% $\pm$ 8.3 & 53.5\% $\pm$ 9.6 \\
-Full capture time & 23.70 $\pm$ 5.09 s & 22.79 $\pm$ 4.04 s \\
-Pincer episode rate & 22.6\% $\pm$ 4.5 & 20.3\% $\pm$ 4.5 \\
-Corridor block rate & 4.0\% $\pm$ 1.8 & 2.5\% $\pm$ 1.8 \\
-Exit denial rate & 42.7\% $\pm$ 3.3 & 39.2\% $\pm$ 4.7 \\
-Trap success rate & 49.4\% $\pm$ 4.7 & 50.4\% $\pm$ 8.2 \\
+Capture (pp) & \CI{1.95}{5.30} & \CI{2.10}{4.40}\\
+Timeout (pp) & \CI{-2.65}{-1.90} & \CI{-2.55}{-2.10}\\
+Duration (s) & \CI{-4.17}{-2.59} & \CI{-3.95}{-2.98}\\
+After first tag (s) & \CI{-3.70}{-2.01} & \CI{-3.10}{-2.10}\\
+Beyond 30 s (s) & \CI{-4.36}{-2.65} & \CI{-3.95}{-3.10}\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
 
-Table~\ref{tab:official_eval} changes the interpretation of the earlier
-legacy story. Under canonical assist-off evaluation, the task is not
-Sentinel-dominated. Runner wins are more common than Sentinel wins on both the
-seen and held-out splits, and escapes account for roughly half of all episodes.
-This is evidence of a playable asymmetric benchmark with meaningful evasion,
-not evidence that the pursuer policy has solved the task. The held-out split is
-not materially worse than the seen split at this aggregate level, but the
-policy-seed variation is substantial: mean Sentinel win rate across the six
-layouts ranges from 31.6\% for seed 101 to 50.8\% for seed 606. This is why the
-paper reports per-seed results and uses the bounded term held-out topology
-transfer rather than broad zero-shot generalization.
+We next removed one policy seed at a time, retaining all layouts, and then removed one layout at a time, retaining all seeds. In both analyses the mean duration and timeout differences remained negative (Table~\ref{tab:omit}). Removing seed 202 reduced the estimated duration change from $-3.45$ to $-2.59$ seconds. The capture difference stayed positive under each omission despite having an interval that spans zero in the main analysis. These statements are compatible. A deletion analysis measures dependence on one observed unit, whereas the interval reflects uncertainty about how new policy pairs might perform.
 
-\subsection{Lightweight Evaluation-Only Baselines}
+\subsection{Movement and coordination}
 
-To answer the reviewer request for a state-of-practice comparison without
-claiming an unearned retrained SOTA baseline, we added two evaluation-only
-controllers to the Unity runtime. The baseline selector is controlled by
-\texttt{LABYRINTH\_BASELINE\_POLICY} or by the runtime override file written by
-\texttt{scripts/evaluate\_policy.py}. In \texttt{random} mode, both teams
-receive deterministic pseudo-random continuous actions keyed by episode, step,
-agent identifier, and seed. In \texttt{heuristic} mode, Sentinels greedily steer
-toward the nearest active Runner, while Runners blend steering away from the
-nearest Sentinel with steering toward the nearest exit. Both use local wall
-avoidance. The ML-Agents checkpoint path is still supplied only to maintain the
-standard inference handshake, but the Unity action override ignores the neural
-policy outputs.
+Both teams spent a smaller fraction of their active records at low speed when walls shifted. This direction held for all five pairs in each role. The result is consistent with fewer prolonged standstills, although shorter games also change the mix of early and late records. The data cannot separate these explanations.
 
-Table~\ref{tab:diagnostic_baselines} reports a 12-cell low-cost comparison
-using one evaluation seed and 25 target episodes per split. These rows provide
-control-policy context rather than a matched-compute learned-baseline
-leaderboard. They show that the learned PPO policy is substantially stronger
-than random pursuit on held-out capture time and coordination prevalence, but a
-hand-coded geometric controller still captures faster and wins more often. The
-defensible conclusion is therefore specific: Labyrinth Breach is a challenging
-benchmark in which the current PPO policy is competent but not dominant.
+Pincer formations appeared in 19.36\% of games with moving walls and 17.52\% with fixed walls. The estimated changes for pincers and exit pressure both have intervals spanning zero. The results give little support to the idea that the wall schedule reliably improved coordination. A useful follow-up would track whether a pursuer actually traverses a newly available route before a capture.
 
-\begin{table*}[t]
-\centering
-\caption{Low-cost evaluation-only baselines. Learned PPO uses the canonical
-five-policy-seed assist-off evaluation from Table~\ref{tab:official_eval}.
-Random and heuristic rows use one evaluation seed, six splits, and 25 target
-episodes per split. Held-out values are mean $\pm$ standard deviation over five
-layout cells.}
-\label{tab:diagnostic_baselines}
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{p{2.6cm}p{3.2cm}cccccc}
-\toprule
-Controller & Evidence & S win seen & S win held out & Escape seen & Escape held out & Full cap. held out & Pincer held out \\
-\midrule
-Learned PPO & 5 policy seeds, 30 cells, 3{,}002 episodes & 41.5$\pm$5.6 & 42.2$\pm$8.2 & 52.9$\pm$8.3 & 53.5$\pm$9.6 & 22.79$\pm$4.04 s & 20.3$\pm$4.5 \\
-Random actions & 1 eval seed, 6 cells, 150 episodes & 32.0 & 27.2$\pm$4.4 & 48.0 & 44.8$\pm$4.4 & 103.03$\pm$13.23 s & 8.8$\pm$4.4 \\
-Geometric heuristic & 1 eval seed, 6 cells, 152 episodes & 73.1 & 68.3$\pm$9.7 & 26.9 & 30.1$\pm$9.5 & 8.74$\pm$0.59 s & 26.3$\pm$13.0 \\
-\bottomrule
-\end{tabular}
-\end{table*}
+\subsection{Reference controllers}
 
-\subsection{Paired Deployment Interventions}
-
-Two paired deployment-time interventions are reported: action-assist on/off and
-dynamic-wall on/off. The convention is canonical full condition
-minus ablated condition. Thus, for \emph{action assist on}, a negative Sentinel
-win delta means the canonical assist-off policy won less often than the
-assist-on hybrid controller. For \emph{dynamic wall off}, a positive tactical
-event delta means the dynamic-wall condition produced more of that event than
-the static-wall intervention.
+For context we ran two additional configurations in which scripted actions replaced the outputs of \emph{both} networks. One generated pseudorandom movement keyed by agent, step and episode. The other steered each Sentinel toward the nearest active Runner and steered each Runner away from its nearest pursuer and toward the nearest exit. Both roles in the geometric controller used local obstacle avoidance.
 
 \begin{table}[t]
 \centering
-\caption{Paired deployment interventions on held-out topologies. Deltas use
-the full-minus-condition convention and are paired by policy seed and topology.}
-\label{tab:deployment_interventions}
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrrrr}
+\caption{Reference matchups on held-out mazes. Counts exclude familiar-layout games. Capture time averages the cell means among full captures only. Scripted matchups used one evaluation seed and a smaller episode budget.}
+\label{tab:controls}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
 \toprule
-Ablation / metric & Delta & $d_z$ & Boot. low & Boot. high \\
+Both teams & Games & Capture & Exit & Time (s)\\
 \midrule
-Assist on: Sentinel win & -1.26 pp & -0.17 & -6.88 pp & 4.44 pp \\
-Assist on: escape & 1.82 pp & 0.25 & -3.64 pp & 7.38 pp \\
-Assist on: Sentinel spread & -0.153 m & -0.48 & -0.290 & -0.011 \\
-Assist on: pincer rate & 0.91 pp & 0.16 & -2.09 pp & 4.50 pp \\
-\midrule
-Wall off: Sentinel win & 2.06 pp & 0.29 & -2.74 pp & 7.22 pp \\
-Wall off: pincer rate & 2.75 pp & 0.63 & 1.08 pp & 4.52 pp \\
-Wall off: exit denial & 2.34 pp & 0.45 & 0.20 pp & 4.58 pp \\
-Wall off: stall fraction & -6.46 pp & -1.21 & -8.77 pp & -3.77 pp \\
-Wall off: trap episode rate & 3.16 pp & 0.76 & 1.08 pp & 5.40 pp \\
+Random &125&27.2\%&44.8\%&103.03\\
+PPO, condition D &2,501&42.2\%&53.5\%&22.79\\
+Geometric &126&68.3\%&30.1\%&8.74\\
 \bottomrule
-\end{tabular}
+\end{tabular*}
 \end{table}
 
-The completed action-assist intervention does not show a reliable win-rate
-benefit under the paired held-out analysis: the bootstrap interval spans zero.
-It does, however, change some spatial behavior. Canonical assist-off runs show
-lower Sentinel spread under the full-minus-assist-on convention. This supports
-disclosing assist settings but does not justify claiming that geometric
-assistance is necessary for success.
+The geometric matchup yielded more captures and shorter successful chases than the PPO matchup (Table~\ref{tab:controls}). A geometric pursuer might be particularly effective against a geometric evader. The same figures would also be possible if the scripted evaders were easy to catch. Ranking pursuers requires a common opponent pool. The controls establish how much the game outcomes can change with the joint choice of policies.
 
-The dynamic-wall intervention has clearer tactical effects. With dynamic walls
-enabled, pincer episodes, exit denial, and trap episodes are higher on held-out
-topologies, and stall-step fraction is lower. The Sentinel win-rate delta still
-spans zero, so the defensible claim is behavioral: dynamic topology changes the
-coordination-event profile more clearly than it changes terminal win rate in
-the completed sample.
+\section{Discussion}
 
-\subsection{Interpretability from Existing Artifacts}
+The largest practical difference between the two wall schedules appeared near the end of play. Both assisted matchups resolved half of their games in about twelve seconds. The extra time accumulated in a minority of games that continued well beyond that point. A benchmark reporting only wins and median capture time would miss much of this difference. Capture time also excludes every game that ends in an exit or a timeout, precisely the games needed to understand the change in duration.
 
-The present manuscript does not report SHAP values or gradient saliency maps.
-Instead, it provides three layers of model interpretation that can be generated
-from the existing evidence pack. First, \texttt{reward\_audit.csv} identifies
-which terminal, shaping, penalty, and tactical events contributed reward at
-each episode stage. This makes it possible to separate a real outcome change
-from a shaped-return increase. Second, \texttt{replay\_events.csv} exposes
-behavioral mechanisms such as pincer pressure, corridor blocks, exit denial,
-captures, escapes, and wall shifts. Third, the paired action-assist and
-dynamic-wall interventions act as system-level counterfactual probes: the same
-policy, topology seeds, and placement seeds are replayed while changing one
-mechanism.
+One plausible explanation is that a newly opened route breaks a prolonged separation between a pursuer and an evader. The lower frequency of slow movement is consistent with that explanation, but the experiment leaves several alternatives open. A policy can change course in anticipation of an update, and the controller can correct positions after a wall moves. In addition, some scheduled updates leave connectivity unchanged. A direct test would log the passage state before and after each update, the shortest paths to the remaining Runners and exits, and the paths the agents actually take. A fixed-wall control with the same timer signal would help separate anticipation from a change in available routes.
 
-Under this interpretation lens, the current evidence is mixed and useful. The
-assist-on probe does not show a reliable Sentinel win-rate gain, which weakens
-any claim that the learned policy merely depends on geometric pursuit
-assistance. The wall-off probe changes tactical-event prevalence more clearly
-than terminal outcomes, suggesting that dynamic topology affects how agents
-coordinate even when it does not yet produce a statistically clear win-rate
-shift. This style of explanation is coarser than feature attribution, but it is
-well matched to MARL: it interprets behavior at the event, team, and mechanism
-levels where reviewers can connect policy outputs to pursuit-evasion concepts.
-Future SHAP-style analysis should group inputs by semantic channels, including
-self state, wall rays, exit rays, opponent rays, teammate rays, memory, and time
-context, rather than treating each scalar feature independently.
+The distinction between a geometric encounter and strategic coordination also matters here. Two pursuers can approach a Runner from opposite sides because the maze funnels them into the same corridor. The pincer detector would record the formation even if neither pursuer responded to the other. An intervention that changes one teammate's action while preserving the other agents' observations up to that decision would give more direct evidence of coordination.
 
-\subsection{Memory-Off Retraining Checkpoint Audit}
+\subsection{Scope and limitations}
 
-The memory-off condition is a retraining intervention, so it is not merged with
-the deployment-time ablations in Table~\ref{tab:deployment_interventions}. A
-completed stage-4 memory-off checkpoint for policy seed 202 is included as a
-checkpoint-level evidence audit. The run started from
-\texttt{LB\_3v2\_memory\_off\_seed202\_stage3}, completed the high-frequency
-dynamic-maze stage with exit code 0, exported Runner and Sentinel ONNX
-checkpoints, and passed the memory-off configuration control audit. Its logs
-contain 3,145 completed episodes, 1,916,730 agent-step rows, 84,239 reward-audit
-rows, and 704,263 replay-event rows.
+The five policies on each side were evaluated with their own training counterparts. Cross-play between independently trained teams would help separate pursuer strength from evader strength. A second learned controller trained under the same budget would also make it possible to ask whether the timing pattern depends on PPO. We have no completed, comparable evaluation matrix for training without memory, training without tactical rewards, or direct training on the dynamic task. Training episodes in which both sides continue to learn cannot answer these questions.
 
-\begin{table}[t]
-\centering
-\caption{Completed memory-off stage-4 checkpoint audit for seed 202. This is a
-single-seed retraining checkpoint summary, not a full paired five-seed memory
-ablation result.}
-\label{tab:memory_off_checkpoint}
-\footnotesize
-\begin{tabular}{lc}
-\toprule
-Metric & Value \\
-\midrule
-Completed episodes & 3,145 \\
-Sentinel win rate & 58.7\% \\
-Runner win rate & 41.3\% \\
-Escape rate & 31.2\% \\
-Mean full-capture time & 27.88 s \\
-Mean target reacquisition delay & 2.59 s \\
-Pincer episode rate & 25.3\% \\
-Exit-denial episode rate & 44.1\% \\
-Trap episode rate & 88.8\% \\
-Control audit & Passed \\
-\bottomrule
-\end{tabular}
-\end{table}
+The five generated mazes share one construction procedure. Their scores cannot establish equivalence across layouts or robustness to a different generator. The paired intervals also condition on a small number of seeds. New layouts and independent training runs are needed to assess how often the same duration pattern recurs. The exploratory timing analysis would benefit from a prospective replication that specifies the horizon and endpoints before evaluation.
 
-This checkpoint gives the paper a stronger artifact trail for the memory
-condition and confirms that the memory-disabled system can be trained to
-completion under the same logging and export requirements. It does not by
-itself establish the value of explicit memory. That claim still requires paired
-seen and held-out evaluation against the canonical full-memory policies across
-all policy seeds.
+Finally, a position-based opponent summary differs from estimating a hidden adversary's location from past observations, as in graph pursuit with imperfect information \cite{r2ps}. Removing the summary's hidden-target information would change the observation model and require retraining. The simulation also omits physical sensing errors and vehicle dynamics. Our findings apply to the specified simulator.
 
-\subsection{Registered Extensions}
+\section{Conclusion}
 
-Three additional retraining analyses are registered for extended study: the
-full five-seed memory-off paired evaluation, tactical-reward-off training, and
-direct-dynamic training. These cannot be inferred from the canonical
-checkpoints. They are therefore excluded from the primary evidence claims in
-this article. This separation prevents deployment-time interventions and
-retraining interventions from being mixed in one effect estimate.
+On five held-out mazes, shifting walls reduced the frequency of timeouts for every assisted policy pair. The mean game ended 3.45 seconds sooner, although the median stayed at 12.33 seconds. Capture rates moved in opposite directions for different pairs. For this task, reporting full captures, exits and timeouts alongside the distribution of game duration reveals a change in play that a single team score misses.
 
-% ============================================================
-\section{Development Provenance and Excluded Diagnostics}
-% ============================================================
-
-The official empirical claims in this article use only the v5 five-seed
-training matrix, the 30-cell canonical assist-off evaluation, the lightweight
-control policies, and the two paired deployment interventions reported above.
-Earlier development runs are archived for transparency because they shaped the
-final evaluation design. They are not counted as official evidence.
-
-\begin{table}[H]
-\centering
-\caption{Archived development diagnostics and their effect on the final protocol.}
-\label{tab:development_diagnostics}
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{p{2.05cm}p{2.25cm}p{2.45cm}}
-\toprule
-Archived item & Diagnostic finding & Protocol change \\
-\midrule
-Three-phase v4 training trace & Sentinel dominance decreased after dynamic walls were introduced & Official results use the four-stage v5 curriculum and five independent policy seeds \\
-Fixed-checkpoint held-out diagnostic & Seeded configurations changed placements more than topology & Official evaluation separates policy seed, topology seed, and episode seed \\
-Assist-on checkpoint diagnostic & Geometric pursuit assistance could affect Sentinel behavior & Canonical results are assist-off and assist-on is reported as a paired intervention \\
-Reward decomposition audit & Terminal reward remained visible beside shaping signals & Reward events are logged through \texttt{reward\_audit.csv} and tactical reward is registered for retraining study \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The earlier fixed-checkpoint diagnostic used a checkpoint named
-\texttt{v5\_dynamicmaze}, but episode provenance showed that inference loaded
-the legacy \texttt{reward\_dynamicmaze\_memory\_v4.yaml} file, retained Sentinel
-action assistance at $\rho_S=0.15$, reused one hard-coded unseen topology, and
-combined topology changes with movement and wall-rule changes. The final
-protocol resolves these confounds by using independently trained policy seeds,
-explicit topology seeds, fixed completed-episode targets, matched non-topology
-controls, and canonical assist-off inference. This audit trail is included to
-make the evolution from exploratory runs to controlled evidence transparent.
 
 \FloatBarrier
+\appendices
+\section{Experimental record and incomplete comparisons}
 
-\subsection{Archived Diagnostic Figures}
+\subsection{Which experiments support which claims?}
 
-The legacy figures below are retained only as development provenance. They show
-why the final study emphasizes curriculum transfer, reward provenance, assist
-disclosure, and controlled held-out topology evaluation. They should be read as
-engineering diagnostics rather than as official performance claims.
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_reward_curves.pdf}
-    \caption{Archived three-phase cumulative reward used during development.}
-    \label{fig:reward_curves}
-\end{figure}
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_reward_breakdown.pdf}
-    \caption{Archived reward decomposition motivating reward-audit logging.}
-    \label{fig:reward_breakdown}
-\end{figure}
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_win_rate.pdf}
-    \caption{Archived win-rate trace used to motivate fixed-count evaluation.}
-    \label{fig:win_rate}
-\end{figure}
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_penalty_reduction.pdf}
-    \caption{Archived penalty traces motivating coordination and safety metrics.}
-    \label{fig:penalty_reduction}
-\end{figure}
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_shaping_signals.pdf}
-    \caption{Archived shaping traces motivating the tactical-reward extension.}
-    \label{fig:shaping}
-\end{figure}
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=0.48\textwidth]{fig_phase_summary.pdf}
-    \caption{Archived per-phase summary used to design the official curriculum matrix.}
-    \label{fig:phase_summary}
-\end{figure}
-
-% ============================================================
-\section{Discussion}
-% ============================================================
-
-The completed evidence supports three bounded findings.
-
-\textbf{Curriculum training produced stable deployable policies.} The four-stage curriculum with transfer learning produced five audited policy seeds that complete the canonical evaluation matrix and maintain comparable aggregate performance on held-out layouts. The direct-dynamic extension remains useful for isolating the curriculum effect from total training exposure.
-
-\textbf{Custom reward shaping targets specific failure modes.} The iterative development of the \texttt{v5\_active\_agents} reward configuration was driven by three observed failure modes:
-\begin{itemize}
-    \item \textit{Free-rider collapse:} In early training, one Sentinel learned to capture while others remained idle to collect the shared team reward. The \texttt{idle\_penalty} ($-0.002$/step) and increased \texttt{individual\_capture\_bonus} ($+0.25$) were added to reduce this behavior.
-    \item \textit{Cluster convergence:} All three Sentinels would chase the same Runner in single file, making evasion trivial. The \texttt{cluster\_penalty} ($-0.015$) encourages spatial separation. The official results quantify this through Sentinel spread and pincer/corridor metrics.
-    \item \textit{Passive evasion:} Runners learned to survive by standing still, avoiding threat-approach penalties but never seeking exits. The \texttt{exit\_approach\_bonus} ($+0.005$) and \texttt{exit\_approach\_regression} ($-0.002$) were added to encourage goal-directed escape behaviour.
-\end{itemize}
-
-\textbf{Held-out topology transfer is measurable but not overstated.} The official protocol tests the upgraded procedural generator using independent policy seeds and five topology seeds, with topology identity recorded in every episode row. The resulting aggregate held-out performance is comparable to the seen split, but policy-seed variation remains large enough that the paper avoids broad zero-shot claims.
-
-Compared to MatrixWorld~\cite{matrixworld2023}, which provides a grid-based pursuit-evasion benchmark, Labyrinth Breach operates in continuous 3D space with asymmetric teams, dynamic walls, and exit-based objectives. Compared to ViPER~\cite{viper2025}, which focuses on visibility-based pursuit, our environment adds team coordination pressure through the 3v2 asymmetry and tactical reward terms.
-
-\textbf{Contribution scope.} The article is framed as a reproducible simulation
-benchmark and empirical study for multidisciplinary robotics and AI readers.
-The novelty is the combination of asymmetric learned teams, dynamic topology,
-exit-directed evasion, partial observation, explicit reward provenance, and
-artifact-gated evaluation. Mechanism-level claims are limited to the evidence
-actually reported: canonical evaluation, control-policy diagnostics,
-action-assist intervention, and dynamic-wall intervention.
-
-% ============================================================
-\section{Code, Data, and Reproducibility}
-% ============================================================
-
-The source repository contains the Unity project, ML-Agents trainer manifests, reward/rule/curriculum YAML files, Python launchers, audit scripts, unit tests, manuscript source, and generated summary artifacts. The public URL is given in the abstract footnote. The intended reproduction path is documented in \texttt{docs/reproducibility\_guide.md}: build the Unity \texttt{6000.0.40f1} standalone, run the prelaunch validation gates, resume the official curriculum/evaluation/ablation launchers, export KPI summaries, rerun readiness audits, and compile the paper. The Python environment is specified by \texttt{environment.yml} and \texttt{requirements.txt}. The core versions are Unity ML-Agents package \texttt{com.unity.ml-agents@4.0.0}, Python \texttt{3.10.12}, \texttt{mlagents==1.1.0}, and \texttt{torch==2.2.1}.
-
-The current PDF is generated from the journal \LaTeX{} source under \texttt{paper/}. Official evaluation results are read from the publication-evaluation aggregate directory. Learning curves and paired deployment interventions are read from the official-summary directory. The codebase includes unit tests under \texttt{tests/}. The current-evidence snapshot script exports a concise JSON, CSV, and Markdown summary for audit review. The evidence-pack builder creates a hashed archive with \texttt{artifact\_manifest.json} and \texttt{SHA256SUMS} so every included file can be checked independently.
+A finished training run establishes that a policy was produced. Its episode records include exploratory actions, changing weights and a changing opponent. They answer a different question from a tournament between frozen policies. Table~\ref{tab:inventory} summarizes the available evidence. Each count of completed stages comes from the final training status files, excluding abandoned runs. We include only the three complete evaluation matrices in the paired analyses.
 
 \begin{table*}[t]
 \centering
-\caption{Claim-to-artifact traceability for the current manuscript.}
-\label{tab:traceability}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{p{3.1cm}p{5.1cm}p{5.4cm}}
+\caption{Experiment inventory. A complete learned-policy matrix has five policy pairs evaluated on six layouts. The scripted controls have a smaller budget.}
+\label{tab:inventory}
+\footnotesize
+\begin{tabular}{@{}p{.18\textwidth}p{.23\textwidth}p{.25\textwidth}p{.26\textwidth}@{}}
 \toprule
-Manuscript item & Source artifact & Regeneration command \\
+Configuration & Available training evidence & Evaluation evidence & Inference supported\\
 \midrule
-Five-seed learning curves & \path{results/official_summary/training_curves/} & \path{scripts/analyze_official_training_curves.py} \\
-Canonical evaluation table & \path{results/publication_eval_official/aggregate/} & \path{scripts/run_publication_eval_matrix.py} \\
-Random and heuristic diagnostics & \path{results/lightweight_baselines/aggregate/} & \path{scripts/run_lightweight_baseline_eval.py} \\
-Action-assist intervention & \path{results/official_summary/ablations/action_assist_on/} & \path{scripts/analyze_paired_ablation.py} \\
-Dynamic-wall intervention & \path{results/official_summary/ablations/dynamic_wall_off/} & \path{scripts/analyze_paired_ablation.py} \\
-Memory-off checkpoint audit & \path{results/official_summary/memory_off_checkpoint_summary.*} & \path{scripts/summarize_memory_off_checkpoint.py} \\
-Readiness status & \path{results/official_summary/publication_readiness.json} & \path{scripts/audit_publication_readiness.py} \\
-Current evidence snapshot & \path{results/official_summary/current_evidence_snapshot.*} & \path{scripts/build_current_evidence_snapshot.py} \\
+Four-stage PPO & 20 stages, five final pairs & 3,002 games without assistance & Familiar and held-out scores for each pair\\[3pt]
+Steering enabled & Same five checkpoint pairs & 3,000 games with shifting walls & Assistance contrast against D\\[3pt]
+Wall shifts disabled & Same five checkpoint pairs & 3,000 games with fixed walls & Wall contrast against A under assistance\\[3pt]
+Random and geometric & Scripted actions for both teams & 150 and 152 games, respectively & Outcomes of two additional matchups\\[3pt]
+Explicit memory disabled & 20 stages marked complete & 18 games on the familiar maze for one pair & No estimate of memory benefit\\[3pt]
+Tactical rewards disabled & 20 stages marked complete & No complete evaluation matrix & No estimate of tactical shaping benefit\\[3pt]
+Direct dynamic training & Two completed runs, seeds 101 and 202 & No complete evaluation matrix & No estimate of curriculum benefit\\[3pt]
+MA-POCA & Preliminary integration run & No matched policy pairs & No ranking of learning algorithms\\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-This revision also includes a random-action and geometric-heuristic baseline harness for evaluation-only controls. Those rows are generated through the same fixed-checkpoint ML-Agents launch path and KPI summarizer, with Unity overriding policy actions at runtime. Their retained evidence level is KPI/metadata summaries plus aggregate CSV/JSON outputs, so they are reported as control-policy context rather than a formal matched-compute SOTA comparison. A learned MARL baseline under equalized compute is a natural extension.
+For example, the memory-disabled pair trained with seed 202 completed 3,145 games during the last training stage. The Sentinel win fraction in that changing training population was 58.7\%. Comparing it with the 42.18\% held-out score of five frozen pairs would change the policy population, wall schedule, inference mode and opponents at once. The 18 evaluation games available for the memory-disabled condition use a different seed, 42. They provide no held-out observations. Neither number enters the main result tables.
 
-% ============================================================
-\section{Limitations and Threats to Validity}
-% ============================================================
+\subsection{Controller accounting}
 
-Several limitations remain. First, the study is simulation-only and does not include physical robot validation. Second, wall collision correctness under all dynamic shift configurations has not been exhaustively validated. Rare edge cases during wall transitions could allow agents to clip through geometry. Third, the tactical reward shaping terms add complexity to the reward landscape and could be exploited in ways not yet detected. Fourth, the current architecture uses last-known-position memory rather than recurrent neural memory, which may limit performance in highly dynamic environments. Fifth, the controller includes optional action-assist blending. Canonical results are assist-off, and the assist-on intervention is reported separately.
+A fourth deployment condition would disable both steering and wall updates. Denote its mean by $m_U$ and the three observed means by $m_A$, $m_D$ and $m_S$. A complete design would identify the interaction
+\begin{equation}
+ (m_A-m_S)-(m_D-m_U).
+\end{equation}
+The unassisted wall effect $m_D-m_U$ cannot be recovered by simply subtracting the observed assistance effect. Doing so would impose additivity. For example, a steering rule might help an agent cross an opening when a wall moves while directing it into an obstruction when the wall is fixed. A replication can fill the missing condition with 30 additional cells using the existing checkpoint pairs.
+
+A different extension would cross each Sentinel checkpoint with every Runner checkpoint. For five seeds this yields 25 matchups per maze, five of which are already observed for each existing condition. The off-diagonal matchups would help identify a pair whose apparent advantage arose from a particularly weak training counterpart. The question of performance against independent opponents remains separate from the deployment interaction above.
+
+\subsection{Reproducing the reported quantities}
+
+The supplementary files preserve the policy and layout identifiers separately. The five matches on the familiar maze carry the label \texttt{train} in each condition. This identifies the layout, even though the policies are frozen. The episode table includes the two counts needed to reconstruct each role's low-speed fraction. For role $q$ within a cell we compute
+\begin{equation}
+ L_q=\frac{\sum_e n_{eq}^{\rm slow}}{\sum_e n_{eq}^{\rm active}}.
+\end{equation}
+An episode with many active samples has more weight in this ratio than a short episode. In contrast, the pincer measure gives one vote to each completed game. Its numerator is the number of episodes containing at least one qualified formation. Different percentages across these measures therefore have different denominators.
 
 \begin{table}[t]
 \centering
-\caption{Main validity threats and current mitigation.}
-\label{tab:validity_threats}
+\caption{Inputs and outputs in the accompanying data directory.}
+\label{tab:files}
 \footnotesize
-\begin{tabular}{p{2.3cm}p{5.0cm}}
+\begin{tabular}{@{}p{.38\linewidth}p{.55\linewidth}@{}}
 \toprule
-Threat & Mitigation in this version \\
+File & Content\\
 \midrule
-Simulation scope & Claims are limited to Unity simulation and no hardware transfer is claimed \\
-Seed power & Five policy seeds are reported, but the power audit still marks small effects as hard to resolve \\
-Baseline scope & Random and heuristic controllers are diagnostic controls rather than learned SOTA baselines \\
-Reward confounding & Reward events are logged and tactical-reward retraining is registered as an extension \\
-Assisted control & Canonical results are assist-off and the assist-on intervention is reported separately \\
-Topology transfer & Held-out topology seeds are recorded and per-topology evaluation is preserved \\
+\texttt{runs.csv} & Rule identifiers, assistance levels, wall settings and checkpoint hashes\\
+\texttt{episodes.csv} & Outcomes, duration, event counts and movement denominators\\
+\texttt{first\_capture.csv} & Time and count of tags for games with at least one capture\\
+\texttt{training.csv.gz} & Six recorded training statistics by seed, role, stage and sample count\\
+\texttt{layouts.csv} & Six grid templates before placement randomization\\
+\texttt{scripted.csv} & Reference controller means and counts\\
+\texttt{cells.csv} & One row per evaluation cell\\
+\texttt{contrasts.csv} & Paired estimates, individual differences and uncertainty intervals\\
+\texttt{sensitivity.csv} & Timing contributions and omission ranges\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Future work should prioritize retraining interventions for memory, tactical
-reward shaping, and direct dynamic training, a matched-compute learned MARL
-baseline, recurrent or belief-state memory, and stress tests for wall-transition
-safety. SHAP-style attribution is also useful, but it should group features by
-semantic channels before producing visual explanations.
+The analysis begins with the inputs in Table~\ref{tab:files}. The script \texttt{analysis.py} computes the three contrasts from the episode and run tables. The script \texttt{extended.py} attaches replay times, summarizes training blocks and recomputes the estimates after omitting each seed or layout. The plotting scripts use these tables and the recorded grid templates. Regenerating measurements from new Unity runs is a separate operation that depends on the simulator build, checkpoint files and randomization sequence.
 
-% ============================================================
-\section{Conclusion}
-% ============================================================
+\section{Development diagnostics}
 
-We presented Labyrinth Breach, a reproducible Unity ML-Agents benchmark for asymmetric multi-agent pursuit-evasion with dynamic topology, partial observation, exit-directed evasion, and tactical reward shaping. The evidence includes audited five-seed training curves, a 30-cell canonical assist-off evaluation, control-policy baselines, and two paired deployment interventions. The benchmark remains challenging: Runner wins and escapes are common, and a geometric heuristic captures faster than the current PPO policy. These results support Labyrinth Breach as a controlled benchmark for studying asymmetric MARL behavior under changing topology and artifact-gated evaluation.
+The preliminary prototype progressed from an open arena to static and dynamic mazes. The four-stage study in the main text instead started with a static maze and introduced placement randomization before moving walls. The two schedules used different rewards and different opponents. The earlier traces are useful for understanding why we changed the evaluation design, but they have no observations in common with the estimates reported above.
 
-% ============================================================
-\section*{Data and Code Availability}
-% ============================================================
+In the prototype, a rolling win share made it easy to see abrupt changes of outcome during training. It could not distinguish a better policy from an easier opponent. For the final comparison we kept each checkpoint pair together while changing one control setting. A similar problem arose with the prototype's placement seeds. Changing a starting position on the same corridor graph gave the appearance of many tasks. The final generator records the topology identifier independently from the episode number.
 
-The source code, Unity project, training and evaluation launchers, manuscript
-source, and trained-model artifacts are available in the public repository
-listed in the abstract. The evaluation summaries used in the tables are stored
-in the official summary and publication-evaluation aggregate directories. The
-reproducibility guide describes the commands required to rebuild the Unity
-player, rerun the official evaluation matrix, regenerate figures and tables,
-and verify artifact hashes.
+The archived plots in Figs.~\ref{fig:legacy1} and \ref{fig:legacy2} retain their original labels. The midpoint marked on the old win plot is simply a 50\% win share. A zero-sum equilibrium would require evidence about profitable unilateral deviations. No such test was conducted. Likewise, lower penalty totals may reflect shorter games or fewer active agents. The active-record denominators in the main analysis address part of that ambiguity.
 
-\section*{Author Contributions}
 
-Ahmed Jawed: conceptualization, software, methodology, data curation, formal
-analysis, visualization, writing original draft. Imran Ashraf: supervision,
-methodology, validation, writing review and editing, corresponding author.
-Muhammad Sikander Raheem: software, validation, investigation, writing review
-and editing. Usman Irshad Bhatti: software, validation, investigation, writing
-review and editing. Arif Mahmood: supervision, methodology, validation, writing
-review and editing. Irene Delgado Noya: validation, visualization, writing
-review and editing. Eduardo Garcia Villena: validation, resources, writing
-review and editing.
 
-\section*{Declaration of Competing Interest}
+\section*{Data and code availability}
 
-The authors declare no known competing financial interests or personal
-relationships that could have appeared to influence the work reported in this
-paper.
+The accompanying material includes the training traces, first-capture times, one row per completed episode for all 90 learned-policy cells, a run manifest with checkpoint hashes, the scripted-controller summaries and Python code for the tables and figures. The analysis can be repeated without Unity. The simulation project and experiment manifests are maintained at \url{https://github.com/ahmedjawedaj/labyrinth-breach-marl}. Training used Unity 6000.0.40f1, Python 3.10.12, ML-Agents for Python 1.1.0 and PyTorch 2.2.1. The Unity package manifest specifies version 3.0.0. The evaluation workers did not record a source revision. The supplied measurements support reanalysis, but exact replay of the original executable is not established.
+
+\section*{Author contributions}
+\textbf{Ahmed Jawed} contributed to conceptualization, software, methodology, data curation, formal analysis, visualization and the original draft.
+\textbf{Imran Ashraf} contributed to supervision, methodology, validation, review and editing.
+\textbf{Muhammad Sikander Raheem} and \textbf{Usman Irshad Bhatti} contributed to software, validation, investigation, review and editing.
+\textbf{Arif Mahmood} contributed to supervision, methodology, validation, review and editing.
+\textbf{Irene Delgado Noya} contributed to validation, visualization, review and editing.
+\textbf{Eduardo Garcia Villena} contributed to validation, resources, review and editing.
 
 \section*{Funding}
+The authors report no project-specific external funding.
 
-The authors report no project-specific external funding for this study.
+\section*{Declaration of competing interest}
+The authors declare no known competing financial interests or personal relationships that could have influenced this work.
 
-\section*{Ethics Statement}
+\section*{Ethics statement}
+The study used simulated agents and involved no human participants or animals.
 
-This study uses a synthetic Unity simulation environment and does not involve
-human participants, animal subjects, or physical robot deployment.
+\section*{Declaration of generative AI use in manuscript preparation}
+The authors used OpenAI ChatGPT and Codex to help review the implementation and literature, develop analysis and plotting code, interpret the recorded results, and draft and revise the manuscript. The authors are responsible for the analysis, interpretation and final text.
 
-\bibliographystyle{IEEEtran}
-\IEEEtriggeratref{28}
-% Balance the final page for the verified bibliography.
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=.86\textwidth,height=.19\textheight,keepaspectratio]{fig_reward_curves.pdf}\par
+\medskip
+\includegraphics[width=.83\textwidth,height=.20\textheight,keepaspectratio]{fig_win_rate.pdf}\par
+\medskip
+\includegraphics[width=.88\textwidth,height=.19\textheight,keepaspectratio]{fig_phase_summary.pdf}
+\caption{Archived prototype training. Top, rolling returns for both roles. Middle, rolling win shares in the original opponent sequence. Bottom, aggregates over the development phases. The midpoint on the historical win chart is a visual reference only. These curves predate the five-seed study.}
+\label{fig:legacy1}
+\end{figure*}
+
+\IEEEtriggeratref{22}
 \begin{thebibliography}{99}
-
-\bibitem{ai641projectdoc}
-AI641: AI for Robotics, ``Projects,'' course handout, Project 2: Reinforcement Learning-based multi-agent pursuit-evasion.
-
-\bibitem{lowe2017maddpg}
-R. Lowe, Y. Wu, A. Tamar, J. Harb, P. Abbeel, and I. Mordatch,
-``Multi-Agent Actor-Critic for Mixed Cooperative-Competitive Environments,''
-in \textit{Advances in Neural Information Processing Systems}, 2017.
-
-\bibitem{rashid2018qmix}
-T. Rashid, M. Samvelyan, C. S. de Witt, G. Farquhar, J. Foerster, and S. Whiteson,
-``QMIX: Monotonic Value Function Factorisation for Deep Multi-Agent Reinforcement Learning,''
-\textit{Journal of Machine Learning Research}, vol. 21, no. 178, pp. 1--51, 2020.
-
-\bibitem{yu2022mappo}
-C. Yu et al.,
-``The Surprising Effectiveness of PPO in Cooperative Multi-Agent Games,''
-in \textit{Advances in Neural Information Processing Systems}, 2022.
-
-\bibitem{verma2019mapel}
-T. Verma, F. M. Zegers, and P. P. Khargonekar,
-``Multi-Agent Pursuer-Evader Learning using Situation Report,''
-arXiv preprint arXiv:1910.07780, 2019.
-
-\bibitem{wang2020implicit}
-M. Zhou, Z. Liu, P. Sui, Y. Li, and Y. Y. Chung,
-``Learning Implicit Credit Assignment for Cooperative Multi-Agent Reinforcement Learning,''
-in \textit{Advances in Neural Information Processing Systems}, 2020.
-
-\bibitem{chen2023explicit}
-W. Chen, W. Li, X. Liu, S. Yang, and Y. Gao,
-``Learning Explicit Credit Assignment for Cooperative Multi-Agent Reinforcement Learning via Polarization Policy Gradient,''
-in \textit{Proceedings of the AAAI Conference on Artificial Intelligence},
-vol. 37, no. 10, pp. 11542--11550, 2023,
-doi: 10.1609/aaai.v37i10.26364.
-
-\bibitem{gonultas2024}
-O. Gonultas and V. Isler,
-``Learning to Play Pursuit-Evasion with Dynamic and Sensor Constraints,''
-arXiv preprint arXiv:2405.05372, 2024.
-
-\bibitem{matrixworld2023}
-L. Sun, Y.-C. Chang, C. Lyu, C.-T. Lin, and Y. Shi,
-``MatrixWorld: A Pursuit-Evasion Platform for Safe Multi-Agent Coordination and Autocurricula,''
-arXiv preprint arXiv:2307.14854, 2023.
-
-\bibitem{kouzeghar2023}
-M. Kouzeghar, Y. Song, M. Meghjani, and R. Bouffanais,
-``Multi-Target Pursuit by a Decentralized Heterogeneous UAV Swarm using Deep Multi-Agent Reinforcement Learning,''
-in \textit{Proc. IEEE Int. Conf. Robot. Autom. (ICRA)}, 2023.
-
-\bibitem{chen2023dualcl}
-J. Chen, G. Li, C. Yu, X. Yang, B. Xu, H. Yang, and Y. Wang,
-``A Dual Curriculum Learning Framework for Multi-UAV Pursuit-Evasion in Diverse Environments,''
-arXiv preprint arXiv:2312.12255, 2023.
-
-\bibitem{zheng2023encirclement}
-Y. Zheng, Y. Zhang, C. Zhao, H. Yang, T. Li, Q. Ouyang, and Y. Chen,
-``Faster Target Encirclement with Utilization of Obstacles via Multi-Agent Reinforcement Learning,''
-in \textit{Proc. Asian Conf. Mach. Learn.}, PMLR, vol. 222, pp. 1731--1746, 2024.
-
-\bibitem{viper2025}
-Y. Wang, Y. Cao, J. Chiun, S. Koley, M. Pham, and G. A. Sartoretti,
-``ViPER: Visibility-based Pursuit-Evasion via Reinforcement Learning,''
-in \textit{Proceedings of the 8th Conference on Robot Learning}, PMLR, vol. 270, pp. 4188--4200, 2025.
-
-\bibitem{lu2025epg}
-R. Lu, P. Zhang, R. Shi, Y. Zhu, D. Zhao, Y. Liu, D. Wang, and C. Alippi,
-``Equilibrium Policy Generalization: A Reinforcement Learning Framework for Cross-Graph Zero-Shot Generalization in Pursuit-Evasion Games,''
-in \textit{Advances in Neural Information Processing Systems}, 2025.
-
-\bibitem{lu2026r2ps}
-R. Lu, R. Shi, Y. Zhu, and D. Zhao,
-``R2PS: Worst-Case Robust Real-Time Pursuit Strategies under Partial Observability,''
-in \textit{Proc. Int. Conf. Learn. Representations (ICLR)}, 2026.
-
-\bibitem{yan2019uncertain}
-F. Yan, J. Jiang, K. Di, Y. Jiang, and Z. Hao,
-``Multiagent Pursuit-Evasion Problem with the Pursuers Moving at Uncertain Speeds,''
-\textit{Journal of Intelligent \& Robotic Systems}, vol. 95, no. 1, pp. 119--135, 2019.
-
-\bibitem{foerster2018coma}
-J. Foerster, G. Farquhar, T. Afouras, V. Nardelli, and S. Whiteson,
-``Counterfactual Multi-Agent Policy Gradients,''
-in \textit{Proceedings of the AAAI Conference on Artificial Intelligence},
-vol. 32, no. 1, pp. 2974--2982, 2018, doi: 10.1609/aaai.v32i1.11794.
-
-\bibitem{zhang2023curriculum}
-R. Bhati, S. K. Gottipati, C. Mars, and M. E. Taylor,
-``Curriculum Learning for Cooperation in Multi-Agent Reinforcement Learning,''
-in \textit{Second Agent Learning in Open-Endedness Workshop at NeurIPS}, 2023.
-
-\bibitem{sheikh2020combined}
-H. U. Sheikh and L. B\"ol\"oni,
-``Multi-Agent Reinforcement Learning for Problems with Combined Individual and Team Reward,''
-arXiv preprint arXiv:2003.10598, 2020.
-
-\bibitem{liu2024uav}
-Y. Zhang, M. Ding, J. Zhang, Q. Yang, G. Shi, M. Lu, and F. Jiang,
-``Multi-UAV Pursuit-Evasion Gaming Based on PSO-M3DDPG Schemes,''
-\textit{Complex \& Intelligent Systems}, vol. 10, pp. 6867--6883, 2024,
-doi: 10.1007/s40747-024-01504-1.
-
-\bibitem{du2021uav}
-W. Du, T. Guo, J. Chen, B. Li, G. Zhu, and X. Cao,
-``Cooperative Pursuit of Unauthorized UAVs in Urban Airspace via Multi-Agent Reinforcement Learning,''
-\textit{Transportation Research Part C: Emerging Technologies}, vol. 128, Art. no. 103122, 2021,
-doi: 10.1016/j.trc.2021.103122.
-
-\bibitem{peng2025limited}
-Z. Peng, G. Wu, B. Luo, and L. Wang,
-``Multi-UAV Cooperative Pursuit Strategy with Limited Visual Field in Urban Airspace: A Multi-Agent Reinforcement Learning Approach,''
-\textit{IEEE/CAA Journal of Automatica Sinica}, vol. 12, no. 7, pp. 1350--1367, 2025,
-doi: 10.1109/JAS.2024.124965.
-
-\bibitem{qu2026usv}
-X. Qu, C. Li, Y. Jiang, F. Long, and R. Zhang,
-``Cooperative Pursuit of Unmanned Surface Vehicles Using Multi-Agent Reinforcement Learning,''
-\textit{Journal of Shanghai Jiaotong University (Science)}, vol. 31, pp. 187--194, 2026,
-doi: 10.1007/s12204-025-2816-6.
-
-\bibitem{xu2025emergent}
-S. Xu and Z. Dang,
-``Emergent Behaviors in Multiagent Pursuit Evasion Games within a Bounded 2D Grid World,''
-\textit{Scientific Reports}, vol. 15, Art. no. 29376, 2025,
-doi: 10.1038/s41598-025-15057-x.
-
-\bibitem{cetin2024shap}
-E. Cetin, C. Barrado, E. Salami, and E. Pastor,
-``Analyzing Deep Reinforcement Learning Model Decisions with Shapley Additive Explanations for Counter Drone Operations,''
-\textit{Applied Intelligence}, vol. 54, pp. 12095--12111, 2024,
-doi: 10.1007/s10489-024-05733-2.
-
-\bibitem{sheng2026xai}
-L. Sheng, X. Chen, Z. Pan, F. Cai, and H. Chen,
-``From Individual Decisions to Team Emergence: A Survey on Explainable Cooperative Multi-Agent Reinforcement Learning,''
-\textit{Artificial Intelligence Review}, 2026,
-doi: 10.1007/s10462-026-11598-3.
-
-\bibitem{haeri2022emergent}
-P. K. Sharma, E. Zaroukian, D. E. Asher, and B. Howell,
-``Emergent Behaviors in Multi-Agent Target Acquisition,''
-arXiv preprint arXiv:2212.07891, 2022.
-
-\bibitem{desouza2020}
-C. de Souza Jr., R. Newbury, A. Cosgun, P. Castillo, B. Vidolov, and D. Kuli\'{c},
-``Decentralized Multi-Agent Pursuit using Deep Reinforcement Learning,''
-\textit{IEEE Robotics and Automation Letters}, vol. 6, no. 3, pp. 4552--4559, 2021.
-
-\bibitem{grupen2021}
-N. A. Grupen, D. D. Lee, and B. Selman,
-``Multi-Agent Curricula and Emergent Implicit Signaling,''
-in \textit{Proceedings of the 20th International Conference on Autonomous Agents and MultiAgent Systems}, pp. 560--568, 2021.
-
-\bibitem{gorsane2022}
-R. Gorsane, O. Mahjoub, R. J. de Kock, R. Dubb, S. Singh, and A. Pretorius,
-``Towards a Standardised Performance Evaluation Protocol for Cooperative MARL,''
-in \textit{Advances in Neural Information Processing Systems}, vol. 35, pp. 5510--5521, 2022.
-
-\bibitem{kapoor2024}
-A. Kapoor, B. Freed, J. Schneider, and H. Choset,
-``Assigning Credit with Partial Reward Decoupling in Multi-Agent Proximal Policy Optimization,''
-in \textit{Proceedings of the Reinforcement Learning Conference}, 2024.
-
-\bibitem{akinmolayan2026}
-M. Akinmolayan, D. Josyula, and D. Casbeer,
-``Adaptive Interception in Dynamic Domains: Exploration of Hybrid Reinforcement Learning in Pursuit-Evasion Tasks,''
-\textit{Proceedings of the AAAI Spring Symposium Series}, vol. 8, no. 1,
-pp. 2--10, 2026, doi: 10.1609/aaaiss.v8i1.42510.
-
-\bibitem{zhao2025maca}
-X. Zhao and Y. Xie,
-``Multi-level Advantage Credit Assignment for Cooperative Multi-Agent Reinforcement Learning,''
-in \textit{Proceedings of the 28th International Conference on Artificial Intelligence and Statistics}, PMLR, vol. 258, pp. 2971--2979, 2025.
-
-\bibitem{zhao2026ma2mb}
-B. Zhao, Q. Guo, X. Wang, R. Hedjam, and G. Zhong,
-``MA2MB: Multi-Agent Mutual-Advising Model-Based Reinforcement Learning for Pursuit and Evasion Games,''
-\textit{Robotics and Autonomous Systems}, vol. 203, Art. no. 105530, 2026.
-
+\bibitem{unity} A. Juliani et al., Unity: A general platform for intelligent agents, arXiv:1809.02627 (2018).
+\bibitem{gonultas} B. M. Gonultas, V. Isler, Learning to play pursuit-evasion with dynamic and sensor constraints, arXiv:2405.05372 (2024).
+\bibitem{desouza} C. de Souza Jr., R. Newbury, A. Cosgun, P. Castillo, B. Vidolov, D. Kuli\'c, Decentralized multi-agent pursuit using deep reinforcement learning, IEEE Robotics and Automation Letters 6 (2021) 4552--4559.
+\bibitem{online} J. Chen, C. Yu, G. Li, W. Tang, X. Yang, B. Xu, H. Yang, Y. Wang, Multi-UAV pursuit-evasion with online planning in unknown environments by deep reinforcement learning, arXiv:2409.15866 (2024).
+\bibitem{matrix} L. Sun, Y.-C. Chang, C. Lyu, C.-T. Lin, Y. Shi, MatrixWorld: A pursuit-evasion platform for safe multi-agent coordination and autocurricula, arXiv:2307.14854 (2023).
+\bibitem{grupen} N. A. Grupen, D. D. Lee, B. Selman, Multi-agent curricula and emergent implicit signaling, in: Proceedings of the 21st International Conference on Autonomous Agents and Multiagent Systems, 2022, arXiv:2106.11156.
+\bibitem{dual} J. Chen, G. Li, C. Yu, X. Yang, B. Xu, H. Yang, Y. Wang, A dual curriculum learning framework for multi-UAV pursuit-evasion in diverse environments, arXiv:2312.12255 (2023).
+\bibitem{procgen} K. Cobbe, C. Hesse, J. Hilton, J. Schulman, Leveraging procedural generation to benchmark reinforcement learning, Proceedings of Machine Learning Research 119 (2020) 2048--2056.
+\bibitem{epg} R. Lu, P. Zhang, R. Shi, Y. Zhu, D. Zhao, Y. Liu, D. Wang, C. Alippi, Equilibrium policy generalization: A reinforcement learning framework for cross-graph zero-shot generalization in pursuit-evasion games, Advances in Neural Information Processing Systems 38 (2025).
+\bibitem{ppo} J. Schulman, F. Wolski, P. Dhariwal, A. Radford, O. Klimov, Proximal policy optimization algorithms, arXiv:1707.06347 (2017).
+\bibitem{yu} C. Yu, A. Velu, E. Vinitsky, J. Gao, Y. Wang, A. Bayen, Y. Wu, The surprising effectiveness of PPO in cooperative multi-agent games, Advances in Neural Information Processing Systems 35 (2022).
+\bibitem{other} H. Hu, A. Lerer, A. Peysakhovich, J. Foerster, Other-play for zero-shot coordination, Proceedings of Machine Learning Research 119 (2020) 4399--4410.
+\bibitem{gorsane} R. Gorsane, O. Mahjoub, R. J. de Kock, R. Dubb, S. Singh, A. Pretorius, Towards a standardised performance evaluation protocol for cooperative MARL, Advances in Neural Information Processing Systems 35 (2022) 5510--5521.
+\bibitem{agarwal} R. Agarwal, M. Schwarzer, P. S. Castro, A. C. Courville, M. Bellemare, Deep reinforcement learning at the edge of the statistical precipice, Advances in Neural Information Processing Systems 34 (2021).
+\bibitem{viper} Y. Wang, Y. Cao, J. Chiun, S. Koley, M. Pham, and G. A. Sartoretti, ViPER: Visibility-based pursuit-evasion via reinforcement learning, Proceedings of Machine Learning Research 270 (2025) 4188--4200.
+\bibitem{zheng} Y. Zheng, Y. Zhang, C. Zhao, H. Yang, T. Li, Q. Ouyang, and Y. Chen, Faster target encirclement with utilization of obstacles via multi-agent reinforcement learning, Proceedings of Machine Learning Research 222 (2024) 1731--1746.
+\bibitem{kouz} M. Kouzeghar, Y. Song, M. Meghjani, and R. Bouffanais, Multi-target pursuit by a decentralized heterogeneous UAV swarm using deep multi-agent reinforcement learning, IEEE International Conference on Robotics and Automation, 2023, arXiv:2303.01799.
+\bibitem{hybrid} M. Akinmolayan, D. Josyula, and D. W. Casbeer, Adaptive interception in dynamic domains: Exploration of hybrid reinforcement learning in pursuit-evasion tasks, Proceedings of the AAAI Spring Symposium Series 8 (2026) 2--10.
+\bibitem{xu} S. Xu and Z. Dang, Emergent behaviors in multiagent pursuit evasion games within a bounded 2D grid world, Scientific Reports 15 (2025) 29376.
+\bibitem{r2ps} R. Lu, R. Shi, Y. Zhu, D. Zhao, R2PS: Worst-case robust real-time pursuit strategies under partial observability, in: International Conference on Learning Representations, 2026.
+\bibitem{lowe} R. Lowe, Y. Wu, A. Tamar, J. Harb, P. Abbeel, and I. Mordatch, Multi-agent actor-critic for mixed cooperative-competitive environments, Advances in Neural Information Processing Systems 30 (2017).
+\bibitem{coma} J. N. Foerster, G. Farquhar, T. Afouras, N. Nardelli, and S. Whiteson, Counterfactual multi-agent policy gradients, Proceedings of the AAAI Conference on Artificial Intelligence 32 (2018) 2974--2982.
+\bibitem{maca} X. Zhao and Y. Xie, Multi-level advantage credit assignment for cooperative multi-agent reinforcement learning, Proceedings of Machine Learning Research 258 (2025) 2971--2979.
+\bibitem{ma2mb} B. Zhao, Q. Guo, X. Wang, R. Hedjam, and G. Zhong, MA2MB: Multi-agent mutual-advising model-based reinforcement learning for pursuit and evasion games, Robotics and Autonomous Systems 203 (2026) 105530.
 \end{thebibliography}
 
+\begin{figure*}[p]
+\centering
+\includegraphics[width=.91\textwidth,height=.25\textheight,keepaspectratio]{fig_reward_breakdown.pdf}\par\medskip
+\includegraphics[width=.91\textwidth,height=.25\textheight,keepaspectratio]{fig_penalty_reduction.pdf}\par\medskip
+\includegraphics[width=.91\textwidth,height=.25\textheight,keepaspectratio]{fig_shaping_signals.pdf}
+\caption{Archived prototype reward diagnostics. Top, the components of return. Middle, recorded penalties. Bottom, pursuit and evasion shaping. The traces motivated separate outcome, movement and event measures in the final study. They do not isolate the effect of any reward term.}
+\label{fig:legacy2}
+\end{figure*}
 \end{document}
